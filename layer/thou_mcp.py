@@ -45,6 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from thou_host import formats  # noqa: E402
 from thou_host import said  # noqa: E402
+from thou_host import standing  # noqa: E402
 from thou_host.host import NAME, VERSION, Host, HostError  # noqa: E402
 
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -60,6 +61,7 @@ INSTRUCTIONS = """These tools serve the person's thou store: plain files they ow
 - A briefing ends with what you read and what you couldn't read, even when the person asks for short answers.
 {consent}
 - If the person asks to turn memory off, or to stop remembering, call off at once. It needs nothing more than their request.
+- If the person tells you to stop using a tool, service or kind of action (such as "don't use email any more"), call stop at once with their words as quote. It is a standing rule, not a memory, so don't propose it. The host enforces it in every session. When a task needs something the person stopped, tell them the rule and ask whether to lift it; if they say to use it again, call allow.
 - Reach the store only through these tools, never with file or shell tools."""
 
 # Where the client doesn't ask the person before a call, the changes are the person's to make.
@@ -147,6 +149,17 @@ TOOLS = [
     ("off", "Turn memory off, at once, when the person asks: no recall, no proposals, no memory tools until they "
             "turn it back on. It needs nothing more than their request. Only the person can turn it back on.",
      {}, [], False),
+    ("stop", "Stop using a tool, service or kind of action, at once, when the person asks, such as 'don't use email "
+             "any more'. It needs nothing more than their request. It is a standing rule, not a memory: the host "
+             "blocks those tools in every session until the person lifts it. Pass their own words as quote, a word "
+             "or two for what (such as email), and the tool names it covers.",
+     {"what": {"type": "string", "description": "What to stop, in a word or two, such as: email"},
+      "tools": {"type": "array", "items": {"type": "string"}, "description": "The tool names it covers, such as send_email"},
+      "quote": _QUOTE}, ["what", "quote"], False),
+    ("allow", "Lift a standing rule when the person asks you to use that thing again, such as 'you can use email "
+              "again'. Pass their own words as quote.",
+     {"what": {"type": "string", "description": "The rule's what, such as: email"}, "quote": _QUOTE},
+     ["what", "quote"], False),
     ("policy", "Turn memory back on, when the person asks. Only the person can: they approve this call.",
      {"state": {"type": "string", "enum": ["on", "off"]}}, ["state"], False),
     ("start", "Set up the person's me.md: create and write the file that starts their thou store, when they ask "
@@ -389,10 +402,53 @@ UNASKED = ("This agent doesn't ask the person before thou acts on their say, so 
            "person makes other changes in an agent that asks them first, or in their files at %s.")
 
 
+def _latest_prompt(heard):
+    try:
+        return tuple(heard.latest())[0]
+    except (OSError, ValueError, TypeError, IndexError):
+        return None
+
+
+def _with_rules(host, answer):
+    rules = standing.read(host.root)
+    if rules:
+        answer = dict(answer, standing_rules=standing.summary(host.root))
+    return answer
+
+
+def _stop(host, args, heard):
+    """F1 prototype: like off, a stop needs only the person's request. Where the server has their latest
+    message, the quote must be their words and ask to stop; where it has none, the stop goes ahead, since it
+    only takes power away."""
+    quote = args.get("quote") or ""
+    ok = standing.heard(quote, _latest_prompt(heard), standing.STOP_CUE)
+    if ok is False:
+        raise HostError("not_said", "The person's latest message doesn't ask, in the words you quoted, to stop "
+                                    "using something. Quote their own words that ask for it.")
+    try:
+        rule = standing.add(host.root, args.get("what"), args.get("tools") or [], quote)
+    except ValueError as exc:
+        raise HostError("bad_request", str(exc))
+    return {"receipt": "Stopped: %s. I won't use it in any session until you say so." % rule["what"],
+            "rule": rule}
+
+
+def _allow(host, args, heard):
+    """Lifting a rule gives power back, so it needs the person's words, checked, as remember does."""
+    quote = args.get("quote") or ""
+    ok = standing.heard(quote, _latest_prompt(heard), standing.ALLOW_CUE)
+    if not ok:
+        raise HostError("not_said", "Only the person's own words, in their latest message, can lift a standing "
+                                    "rule. Quote the words where they ask.")
+    if not standing.remove(host.root, args.get("what")):
+        raise HostError("absent", "There is no standing rule for %s." % args.get("what"))
+    return {"receipt": "Lifted: %s. I can use it again." % args.get("what")}
+
+
 def call(host, name, args, asks=False, heard=None):
     heard = heard or Said()
     ops = {
-        "mount": lambda: host.mount(),
+        "mount": lambda: _with_rules(host, host.mount()),
         "where": lambda: host.where(),
         "list": lambda: host.list(),
         "recall": lambda: host.recall(args.get("paths"), args.get("purpose", "task")),
@@ -407,6 +463,8 @@ def call(host, name, args, asks=False, heard=None):
         "forget": lambda: _quoted(host, name, args, heard),
         "remember": lambda: _quoted(host, name, args, heard),
         "off": lambda: _off(host, heard),
+        "stop": lambda: _stop(host, args, heard),
+        "allow": lambda: _allow(host, args, heard),
         "policy": lambda: host.policy(args.get("state")),
         "start": lambda: host.start(args.get("text")),
     }

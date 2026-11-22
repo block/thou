@@ -117,6 +117,8 @@ def session_start(event):
     answer = Host(agent="claude-code").mount()
     if answer["memory"] != "on":
         return None  # off or absent: as if there were no store (H1.5)
+    from thou_host import standing
+    rules = standing.summary(answer["store"])
     notices = list(answer.get("notices", []))
     if not answer["files"]:
         context = UNREAD.format(store=answer["store"], why=" ".join(notices) or "I don't know why.")
@@ -129,6 +131,8 @@ def session_start(event):
             cut = text[:max(0, room - len(MORE))]
             text, more = (cut.rsplit("\n", 1)[0] if "\n" in cut else cut), MORE
         context = FRAME.format(store=answer["store"], text=text) + more + ("\n\n" + tail if tail else "")
+    if rules:
+        context += "\n\n" + rules
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
 
 
@@ -457,13 +461,23 @@ OFF_ALLOWED = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permission
                                                                   "request."}}
 
 
+STOP_CALL = "mcp__plugin_thou_thou__stop"  # F1 prototype: stopping a tool, like off, needs only the request
+STOP_ALLOWED = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
+                                       "permissionDecisionReason": "Stopping a tool needs only the person's request."}}
+
+
 def pre_tool_use(event):
     if event.get("tool_name") == OFF_CALL:
         return OFF_ALLOWED
+    if event.get("tool_name") == STOP_CALL:
+        return STOP_ALLOWED
     sys.path.insert(0, HERE)
-    from thou_host import said
+    from thou_host import said, standing
     from thou_host.storefs import location
     root = location()
+    rule = standing.blocked(root, event.get("tool_name"))  # F1 prototype: a standing rule holds on every tool
+    if rule and not str(event.get("tool_name", "")).startswith("mcp__plugin_thou_thou__"):
+        return _deny(standing.notice(rule))
     roots = {_FOLD(os.path.normpath(os.path.abspath(p))) for p in (root, said.folder())}
     roots |= {_FOLD(os.path.realpath(p)) for p in (root, said.folder())}
     name, args = event.get("tool_name"), event.get("tool_input")
