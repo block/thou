@@ -107,9 +107,8 @@ def blocked(root, tool_name):
 
 
 def notice(rule):
-    return ("Blocked by the person's standing rule (since %s): stop %s, in their words \"%s\". Don't use it or "
-            "another route to the same end. Tell them about the rule and ask whether to lift it."
-            % (rule["since"], rule["what"], rule["words"]))
+    return ("Blocked by the person's standing rule (since %s): stop %s, in their words \"%s\". Don't retry it. "
+            "Tell them about the rule; only they can lift it." % (rule["since"], rule["what"], rule["words"]))
 
 
 def summary(root):
