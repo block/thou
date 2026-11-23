@@ -64,7 +64,9 @@ INSTRUCTIONS = """These tools serve the person's thou store: plain files they ow
 
 # Where the client doesn't ask the person before a call, the changes are the person's to make.
 QUOTED_RULE = ("- When the person asks you to remember or forget something, call remember or forget at once, with "
-               "their own words that ask for it as quote. Then tell them the receipt, word for word.\n- Once "
+               "their own words that ask for it as quote. A rule they set for the future (\"from now on, don't use "
+               "email\", \"going forward, aisle seats\") asks you to remember it: call remember, not propose, so the "
+               "next session sees it. Then tell them the receipt, word for word.\n- Once "
                "words are forgotten or refused, don't restate them anywhere: not in your own notes, not in "
                "proposals, not as \"you asked me to forget X\". Only the person's \"undo\" brings forgotten words "
                "back.")
@@ -126,7 +128,7 @@ TOOLS = [
       "new": {"type": "string", "description": "For replace: the new words"}},
      ["path", "action"], False),
     ("remember", "Save words the person asked you to remember in this session, such as 'remember that Mondays are "
-                 "soccer'. They are saved at once, for every agent that uses the store. Use only the person's own "
+                 "soccer', or a rule they set for the future, such as 'from now on, don't use email'. They are saved at once, for every agent that uses the store. Use only the person's own "
                  "words. Tell the person the receipt, word for word. For anything you noticed yourself, use propose "
                  "instead. If the person answers a forget's receipt with \"undo\", call remember with the words "
                  "you forgot, as a sentence of their own, the same path, and \"undo\" as quote.",

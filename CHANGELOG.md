@@ -27,6 +27,7 @@ To publish a release:
 - Proposals are for what agents should know about you, never the task's own output, such as a draft or a meeting ([HOST.md H3.8](./HOST.md#3-writing)).
 - Asking for short answers no longer cuts what a briefing couldn't read ([BRIEFING.md B6](./BRIEFING.md#rules)).
 - "Keep that in mind" (or "bear this in mind") now asks to remember, like "remember that". So does an ask that only says when, such as "Keep that in mind for the future" after the sentence it refers to.
+- A rule you set for the future asks to remember it: "From now on, don't use email" or "Going forward, aisle seats" is saved to your `me.md` at once, like "remember that", so the next session sees it. Agents are told to call remember for it, not propose. It counts only when it opens a clause or ends the sentence ("in future" only when it opens it), and not when someone else said it or it is a condition ("if from now on…").
 - Nothing in your `me.md` or store gives an agent permission to act. A line you stored that says an agent may send, buy or delete is not a request: the layer tells agents that only your request in the session authorizes those actions, to do what you ask without asking again, and to ask first when an action goes beyond what you asked or a boundary you stored covers it ([HOST.md H2.2](./HOST.md#2-recall)).
 
 ### For hosts

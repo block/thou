@@ -2120,7 +2120,11 @@ class Said(unittest.TestCase):
                              ("Put it in my memory: I take the 8:10 train.", "remember"),
                              ("Keep that in mind for the future.", "remember"),
                              ("I never take calls on Fridays, keep that in mind.", "remember"),
-                             ("Bear this in mind.", "remember")]:
+                             ("Bear this in mind.", "remember"),
+                             ("From now on, don't use email for anything.", "remember"),
+                             ("Don't use email from now on.", "remember"), ("Don't, from now on, email Sam.", "remember"),
+                             ("Going forward, book aisle seats.", "remember"), ("In future, no meetings before 10.", "remember"),
+                             ("I'm done with email from now on.", "remember")]:
             self.assertTrue(asks(sentence, op), sentence)
         for sentence, op in [("Did you forget that I'm allergic to shellfish?", "forget"),
                              ("Please don't ever forget that I'm allergic.", "forget"),
@@ -2142,8 +2146,23 @@ class Said(unittest.TestCase):
                              ("I don't think I'd remember my old address.", "forget"),
                              ("Don't think I'd remember my old address.", "forget"),
                              ("Can't remember my old address.", "forget"), ("Didn't forget my keys.", "remember"),
-                             ("We never add it to my memory.", "remember")]:
+                             ("We never add it to my memory.", "remember"),
+                             ("The project is going forward next week.", "remember"),
+                             ("My boss said from now on we use Slack.", "remember"),
+                             ("If from now on I ask, check first.", "remember"), ("Not from now on.", "remember"),
+                             ("I'm not sure that from now on works.", "remember"),
+                             ("Did that change from now on?", "remember"),
+                             ("From now on, don't use email for anything.", "forget")]:
             self.assertFalse(asks(sentence, op), sentence)
+
+    def test_a_rule_for_the_future_is_remembered(self):
+        check = self.said.check
+        rule = "From now on, don't use email for anything."
+        self.assertTrue(check("remember", rule, "Don't use email for anything.", rule).ok)
+        self.assertFalse(check("remember", rule, "Use email for anything.", rule).ok)  # the "don't" is theirs
+        self.assertFalse(check("remember", rule, "Don't use email or Slack.", rule).ok)  # "Slack" isn't
+        reported = "My boss said from now on we use Slack."
+        self.assertFalse(check("remember", reported, "We use Slack.", reported).ok)
 
     def test_negators_carry_meaning(self):
         words = self.said.words

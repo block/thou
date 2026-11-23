@@ -78,7 +78,7 @@ Use what helps with the task, so the person doesn't have to repeat themselves. L
 The thou tools (mcp__plugin_thou_thou__*) are the only way to reach the store:
 - recall: read a topic or project file when the task makes it relevant. Call list to see the names.
 - propose: when the person states or implies something they may want kept, such as a choice they repeat ("aisle seat again"), propose it in their words, then tell them it waits for their decision. A proposal changes nothing until they accept it.
-- remember, forget: when the person asks you to remember or forget something, call it at once, with their own words that ask for it as quote. Then tell them the receipt, word for word. If nothing changed, do what the answer says. Once words are forgotten or refused, don't restate them anywhere: not in your own notes, not in proposals, not as "you asked me to forget X".
+- remember, forget: when the person asks you to remember or forget something, call it at once. A rule they set for the future ("from now on, don't use email", "going forward, aisle seats") asks you to remember it: call remember, not propose, so the next session sees it. Call it with their own words that ask for it as quote. Then tell them the receipt, word for word. If nothing changed, do what the answer says. Once words are forgotten or refused, don't restate them anywhere: not in your own notes, not in proposals, not as "you asked me to forget X".
 - off: when the person asks to turn memory off, call it at once. Their request is enough.
 - decide, edit, policy: only when the person explicitly asks in this session. Claude Code then asks them to approve the call, with its words. For decide, pass the proposal's target and words as pending shows them.
 
