@@ -27,7 +27,7 @@ To publish a release:
 - Proposals are for what agents should know about you, never the task's own output, such as a draft or a meeting ([HOST.md H3.8](./HOST.md#3-writing)).
 - Asking for short answers no longer cuts what a briefing couldn't read ([BRIEFING.md B6](./BRIEFING.md#rules)).
 - "Keep that in mind" (or "bear this in mind") now asks to remember, like "remember that". So does an ask that only says when, such as "Keep that in mind for the future" after the sentence it refers to.
-- Nothing in your `me.md` or store gives an agent permission to act. The layer now tells agents to ask you before they send, publish, buy, approve, delete or share, even when a line you stored says they may ([HOST.md H2.2](./HOST.md#2-recall)).
+- Nothing in your `me.md` or store gives an agent permission to act. A line you stored that says an agent may send, buy or delete is not a request: the layer tells agents that only your request in the session authorizes those actions, to do what you ask without asking again, and to ask first when an action goes beyond what you asked or a boundary you stored covers it ([HOST.md H2.2](./HOST.md#2-recall)).
 
 ### For hosts
 
