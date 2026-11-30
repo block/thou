@@ -35,7 +35,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|NotebookRead|Glob|Grep|LS|Bash|PowerShell|Monitor",
+        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|NotebookRead|Glob|Grep|LS|Bash|PowerShell|Monitor|WebFetch|WebSearch|Task|Agent|TodoWrite",
         "hooks": [
           {
             "type": "command",

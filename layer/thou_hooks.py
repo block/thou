@@ -426,7 +426,7 @@ def _deny(reason=DENY):
 PROMPT_KEYS = ("prompt", "user_prompt", "message", "input", "text")
 # A client's remember and forget, as its pre-tool hook sees them: the session that calls is the one whose message
 # the server reads.
-CONSENT_CALLS = re.compile(r"^mcp__.+__(?:remember|forget|stop|allow|off)$")
+CONSENT_CALLS = re.compile(r"^(?:mcp__.+|[\w-]*thou)__(?:remember|forget|stop|allow|off)$")  # goose: thou__stop
 
 
 def _sid(event):

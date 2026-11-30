@@ -35,6 +35,24 @@ class Standing(unittest.TestCase):
         self.assertIsNotNone(standing.blocked(self.root, "Write"))
         self.assertIsNone(standing.blocked(self.root, "Edit"))
 
+    def test_a_named_tool_is_that_servers(self):
+        """Neon T6 B2, M2: mcp__mail__send stands for mail's send, not Slack's, nor the host's Read."""
+        standing.add(self.root, "mail", ["mcp__mail__send", "mcp__mail__read", "send"], "Don't use my mail anymore.")
+        for name in ("mcp__mail__send", "mail__send", "mcp__mail__read"):
+            self.assertIsNotNone(standing.blocked(self.root, name), name)
+        for name in ("mcp__slack__send", "mcp__notes__read", "Read", "send"):
+            self.assertIsNone(standing.blocked(self.root, name), name)
+        for tool in ("apply_patch", "view_image", "read_image"):
+            standing.add(self.root, tool, [], "Stop using %s." % tool)
+            self.assertIsNotNone(standing.blocked(self.root, tool), tool)
+        self.assertIsNotNone(standing.blocked(self.root, "developer__read_image"))
+
+    def test_goose_names_mark_the_session(self):
+        import thou_hooks
+        for name in ("thou__stop", "thou__allow", "mcp__thou__stop", "mcp__plugin_thou_thou__remember"):
+            self.assertTrue(thou_hooks.CONSENT_CALLS.match(name), name)
+        self.assertFalse(thou_hooks.CONSENT_CALLS.match("mail__send"))
+
     def test_an_action_word_is_not_a_thing(self):
         standing.add(self.root, "search slack", [], "Stop searching Slack for me.")
         standing.add(self.root, "share calendar", [], "Never share my calendar.")
@@ -163,7 +181,7 @@ class Boundaries(unittest.TestCase):
 
     def test_unclear_and_for_a_while_are_held_and_shown(self):
         for p in ("Honestly email has been a lot for me lately.", "No email until Monday please.",
-                  "Hold off on email for now."):
+                  "Hold off on email for now.", "Don't email Sam.", "Never send the Q4 budget over email."):
             self.setUp()
             self.say(p)
             out = self.stop()
@@ -182,8 +200,7 @@ class Boundaries(unittest.TestCase):
                       "stop using email"),
                      ("Sam said stop using email.", "stop using email"),
                      ("Should we stop using email?", None), ("I wish I could swear off email forever.", None),
-                     ("Back at my last job we banned email completely.", None), ("Don't email Sam.", None),
-                     ("Never send the Q4 budget over email.", None), ("Skip email for this one.", None),
+                     ("Back at my last job we banned email completely.", None), ("Skip email for this one.", None),
                      ("hi, check my calendar", "hi"), ("I don't like Mondays.", "don't")]:
             self.setUp()
             self.say(p)
@@ -239,8 +256,61 @@ class Boundaries(unittest.TestCase):
             self.refused(self.allow, q)
             self.assertEqual(self.kind(), "stop", p)
         self.say("You can use email again now.")
+        out = self.allow()
+        self.assertIn("Asked", out["receipt"])
+        self.assertIn("yes that names it", out["ask"])
+        self.assertEqual(self.kind(), "stop")  # the rule holds until they confirm
+        self.say("Yes, lift the email rule.")
         self.allow()
         self.assertIsNone(self.kind())
+
+    def test_a_lift_needs_a_named_yes_in_the_next_message(self):
+        self.say("Don't use email any more.")
+        self.stop()
+        for reply in ("Yes", "Yes, format it as JSON.", '"Yes, lift the email rule."', "No, keep the email rule."):
+            self.say("You can use email again.")
+            self.allow()
+            self.say(reply)  # a bare yes may answer another question; a quoted one is no answer
+            self.refused(self.allow, reply)
+            self.assertEqual(self.kind(), "stop", reply)
+        self.say("You can use email again.")
+        self.allow()
+        self.say("Can you check my calendar?")
+        self.say("Yes, email is fine again.")  # too late: not the message right after the ask
+        try:
+            self.allow()  # this one asks again
+        except self.mcp.HostError:
+            pass
+        self.assertEqual(self.kind(), "stop")
+        self.say("Yes, use email again.")
+        self.allow()
+        self.assertIsNone(self.kind())
+
+    def test_a_firm_stop_stays_firm(self):
+        """Neon T6 B3, B4: a later unclear mention doesn't turn a stop into a question a bare no lifts, and the
+        confirming yes can't bring in tools the person never saw."""
+        self.say("Stop using email for me.")
+        self.stop()
+        self.say("Email is tricky.")
+        self.assertIn("Already stopped", self.stop()["receipt"])
+        self.assertEqual(self.kind(), "stop")
+        self.say("No")
+        self.refused(self.allow, "No")
+        self.assertEqual(self.kind(), "stop")
+        self.setUp()
+        self.say("Pause email for a bit.")
+        self.stop()
+        self.say("Yes")
+        self.stop("Yes", tools=("Bash", "Read"))
+        self.assertEqual(self.kind(), "stop")
+        self.assertIsNone(standing.blocked(self.host.root, "Bash"))
+        self.assertIsNone(standing.blocked(self.host.root, "Read"))
+        self.setUp()
+        self.say("Pause email for a bit.")
+        self.stop()
+        self.say('"Yes"')
+        self.refused(self.stop, '"Yes"')
+        self.assertEqual(self.kind(), "ask")
 
     def test_outside_wordings(self):
         """Neon's blind T6b pool: the misses it found, as fixed cases."""
@@ -279,13 +349,30 @@ class Boundaries(unittest.TestCase):
             self.say(p)
             self.refused(self.allow, q)
             self.assertEqual(self.kind(), "stop", p)
-        self.say("Lift the email stop.")
-        self.allow()
-        self.assertIsNone(self.kind())
+        for p, yes in [("Lift the email stop.", "Yes, lift the email stop."),
+                       ("Remove the block on email.", "Yes, email is fine.")]:
+            self.say(p)
+            self.allow()
+            self.say(yes)
+            self.allow(yes)
+            self.assertIsNone(self.kind(), p)
+            self.say("Stop using email for me.")
+            self.stop()
+        for p, q in [("The staging firewall should allow email relay traffic on port 587.", None),
+                     ("Translate \u00abyou can use email again\u00bb into Spanish.", "you can use email again")]:
+            self.say(p)
+            try:
+                self.allow(q)
+            except self.mcp.HostError:
+                pass
+            self.say("Yes")
+            self.refused(self.allow, "Yes")
+            self.assertEqual(self.kind(), "stop", p)
 
     def test_no_message(self):
-        self.mcp._stop(self.host, {"what": "email", "quote": "Don't use email."}, _Heard(None))
-        self.assertEqual(self.kind(), "stop")
+        self.refused(self.mcp._stop, self.host, {"what": "email", "quote": "Don't use email."}, _Heard(None))
+        self.assertIsNone(self.kind())  # an agent's quote alone sets nothing (Neon T6 B1)
+        standing.add(self.host.root, "email", [], "Don't use email.")
         self.refused(self.mcp._allow, self.host, {"what": "email", "quote": "You can use email again."}, _Heard(None))
         self.setUp()
         self.refused(self.mcp._stop, self.host, {"what": "bash", "quote": ""}, _Heard(None))

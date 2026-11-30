@@ -546,8 +546,12 @@ _STANDING = re.compile(r"(?i)(?:^|[,;:]\s*|\b(?:and|so|but|ok|okay)\s+)\W*(?P<le
 # keeps "and" between its clauses. What makes the phrase ask nothing: a negated memory verb anywhere in the sentence
 # ("Please don't save my notes from now on"), an if or whether before it, and a verb that describes ("The project
 # is going forward").
-_NEG_MEMORY = re.compile(r"(?i)\b(?:don't|dont|do not|never|not|no need to)\s+(?:\w+\s+){0,2}?(?:remember|save|note|"
-                         r"keep|write|store|memori[sz]e)\b")
+# Not asking to remember: a memory verb, negated. Save, keep, write and store count only with a memory object
+# ("don't save that"), so "from now on, don't save drafts to shared folders" is still a rule to keep.
+_NEG_MEMORY = re.compile(r"(?i)\b(?:don't|dont|do not|never|not|no need to)\s+(?:\w+\s+){0,2}?(?:remember|memori[sz]e|"
+                         r"note (?:that|this|it|down)|(?:save|keep|write|store)\b[^.!?]*?\b(?:in|to|into) (?:your |my )?(?:memory|me\.md)\b|"
+                         r"(?:save|keep|write|store) (?:that|this|it|any of|anything|down|(?:my |any )?(?:\w+ )?notes?\b|"
+                         r"in (?:memory|me\.md)|to (?:memory|me\.md)|a note)|(?:save|keep|write|store)\W*$)")
 _DESCRIBES_PHRASE = re.compile(r"(?i)\b(?:is|are|was|were|be|been|being|it's|keeps?|kept|isn't|aren't)\s+$")
 _IF_BEFORE = re.compile(r"(?i)\b(?:if|unless|whether|in case|whenever)\b")
 _STANDING_START = re.compile(r"(?i)^\W*(?:in (?:the )?future)\b,?")

@@ -1248,7 +1248,7 @@ class Tools(Mcp):
         self.assertEqual(tools["decide"]["inputSchema"]["required"], ["proposal", "decision", "target", "words"])
         self.write("policy.json", '{"state": "off"}')
         tools = self.tools()
-        self.assertEqual(sorted(tools), ["allow", "policy", "stop", "where"])  # prototype: standing rules hold while off
+        self.assertEqual(sorted(tools), ["policy", "where"])  # rules hold while off, but change only with memory on
         self.assertEqual(tools["policy"]["_meta"], {"anthropic/requiresUserInteraction": True})  # on is theirs
         shutil.rmtree(self.root)
         tools = self.tools()
@@ -1268,7 +1268,7 @@ class Tools(Mcp):
         self.assertEqual([m.get("id", m.get("method")) for m in out],
                          [9, 10, "notifications/tools/list_changed", 11])
         self.assertTrue(tool_answer(out[1])["ok"])
-        self.assertEqual(sorted(t["name"] for t in out[3]["result"]["tools"]), ["allow", "policy", "stop", "where"])
+        self.assertEqual(sorted(t["name"] for t in out[3]["result"]["tools"]), ["policy", "where"])
         self.assertEqual(json.loads(self.read("policy.json"))["state"], "off")
         self.assertEqual(self.read("me.md"), b"I like blue.\n")
 
@@ -1372,7 +1372,7 @@ class Unasked(Served):
         self.assertIn("there is no decide, edit or start here", text)
         self.assertIn("call remember or forget at once", text)
         self.write("policy.json", '{"state": "off"}')
-        self.assertEqual(sorted(self.tools()), ["allow", "stop", "where"])
+        self.assertEqual(sorted(self.tools()), ["where"])
         shutil.rmtree(self.root)
         self.assertEqual(sorted(self.tools()), ["where"])
         self.assertNotIn("call start", self.serve(init)[0]["result"]["instructions"])
