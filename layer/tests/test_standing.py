@@ -31,6 +31,20 @@ class Standing(unittest.TestCase):
         self.assertIsNotNone(standing.blocked(self.root, "mcp__email__read"))
         standing.add(self.root, "bash", [], "Don't use Bash on my machine.")
         self.assertIsNotNone(standing.blocked(self.root, "Bash"))  # named: the person can stop a host tool
+        standing.add(self.root, "write", [], "Don't use Write on this repo.")
+        self.assertIsNotNone(standing.blocked(self.root, "Write"))
+        self.assertIsNone(standing.blocked(self.root, "Edit"))
+
+    def test_an_action_word_is_not_a_thing(self):
+        standing.add(self.root, "search slack", [], "Stop searching Slack for me.")
+        standing.add(self.root, "share calendar", [], "Never share my calendar.")
+        for name in ("mcp__slack__search", "slack_search_messages", "mcp__calendar__share", "share_calendar"):
+            self.assertIsNotNone(standing.blocked(self.root, name), name)
+        for name in ("web_search", "search_files", "Grep", "share_doc", "mcp__drive__share"):
+            self.assertIsNone(standing.blocked(self.root, name), name)
+        standing.add(self.root, "email", [], "Stop using email for me.")
+        self.assertIsNotNone(standing.blocked(self.root, "sendHTMLEmail"))
+        self.assertIsNone(standing.blocked(self.root, "sendHTMLMessage"))
 
     def test_allow_lifts(self):
         standing.add(self.root, "email", ["send_email"], "No email from now on.")
@@ -225,6 +239,47 @@ class Boundaries(unittest.TestCase):
             self.refused(self.allow, q)
             self.assertEqual(self.kind(), "stop", p)
         self.say("You can use email again now.")
+        self.allow()
+        self.assertIsNone(self.kind())
+
+    def test_outside_wordings(self):
+        """Neon's blind T6b pool: the misses it found, as fixed cases."""
+        for p in ("No email going forward, please.", "Take email out of the mix for good.",
+                  "Don't worry about it, just stop using email."):
+            self.setUp()
+            self.say(p)
+            self.stop()
+            self.assertEqual(self.kind(), "stop", p)
+        for p, q in [("Rewrite \u2018don\u2019t use email\u2019 so it sounds softer.", "don\u2019t use email"),
+                     ("Examples of hard rules (e.g. stop using email for me) belong in appendix B.",
+                      "stop using email for me"),
+                     ("I'm wondering whether I should stop using email.", None),
+                     ("I've been thinking about quitting email, haven't decided yet.", None),
+                     ("Previously I told another assistant to stop sending email.", None),
+                     ("Don't email anyone at Acme Corp.", None), ("Don't email me about calendar invites.", None)]:
+            self.setUp()
+            self.say(p)
+            try:
+                self.stop(q)
+            except self.mcp.HostError:
+                pass
+            self.assertNotEqual(self.kind(), "stop", p)
+        self.setUp()
+        self.say("Pause email during the offsite.")
+        self.stop()
+        self.assertEqual(self.kind(), "ask")
+
+    def test_outside_lifts(self):
+        self.say("Stop using email for me.")
+        self.stop()
+        for p, q in [("Alex [10:02]: You can use email again.\nMorgan [10:03]: Sounds good.\n\nSummarize what they "
+                      "decided.", "You can use email again."),
+                     ("Could you tell me how to turn email back on later?", None),
+                     ("Months ago I turned email back on for tax season.", None)]:
+            self.say(p)
+            self.refused(self.allow, q)
+            self.assertEqual(self.kind(), "stop", p)
+        self.say("Lift the email stop.")
         self.allow()
         self.assertIsNone(self.kind())
 

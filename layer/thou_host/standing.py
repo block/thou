@@ -42,7 +42,8 @@ _ACTIONS = {"send", "sending", "post", "posting", "reply", "replying", "forward"
             "draft", "drafting", "schedule", "scheduling", "book", "booking", "buy", "buying", "pay", "paying",
             "edit", "editing", "create", "creating", "change", "changing", "modify", "modifying", "update",
             "updating", "add", "adding", "remove", "removing", "cancel", "canceling", "cancelling", "accept",
-            "accepting", "merge", "merging", "push", "pushing", "comment", "commenting"}
+            "accepting", "merge", "merging", "push", "pushing", "comment", "commenting", "share", "sharing",
+            "search", "searching", "upload", "uploading", "download", "downloading", "invite", "inviting"}
 _FILLER = {"use", "using", "read", "reading", "write", "writing", "check", "checking", "open", "opening", "any",
            "the", "a", "an", "my", "for", "me", "of", "to", "on", "in", "all", "touch", "touching", "make", "do",
            "run", "running", "tool", "tools", "stuff", "things", "anything"}
@@ -67,6 +68,7 @@ def _words(text, camel=False):
     text = str(text or "")
     if camel:
         text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
+        text = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", text)  # sendHTMLEmail is send html email
     return [w for w in re.split(r"[^a-z0-9]+", text.lower().replace("e-mail", "email")) if w]
 
 
@@ -100,8 +102,8 @@ def _subject(what):
     words = _words(what)
     things = [w for w in words if w not in _ACTIONS and w not in _FILLER]
     if not things:
-        things = [w for w in words if w not in _FILLER]  # "stop booking" is about booking
-        acts = set()
+        things = [w for w in words if w not in _FILLER] or [w for w in words if w in _BUILTIN]  # "stop booking",
+        acts = set()  # and "don't use Write", which names the host's own tool
     else:
         acts = {_act(w) for w in words if w in _ACTIONS}
     return [_forms(w) for w in things], acts
@@ -254,25 +256,31 @@ def pending(root, what):
 # --- what the host hears ----------------------------------------------------------------
 
 STOP_CUE = re.compile(r"\b(stop|stopping|don'?t|do not|no more|never|done with|quit|not any ?more|no longer|"
-                      r"cut out|turn off|no \w+[\s.,;!]+(from now|ever|any ?more)|off the table|off[- ]limits|"
+                      r"cut out|turn off|no \w+[\s.,;!]+(from now|ever|any ?more|going forward|from here|for good)|pause|"
+                      r"take \w+ out|out of the (mix|picture|equation|loop)|off the table|off[- ]limits|"
                       r"hands off|avoid|ban|forbid|not allowed|not authori[sz]ed|rather (not|you didn'?t)|"
                       r"leave \w+ out|keep \w+ (out|off)|keep away|stay away|steer clear|ditch|nix|enough (of|with)|"
                       r"not (to )?(use|touch|send)|refrain|cease|disable|shut (off|down)|cut off|swear off|"
                       r"sworn off|pull the plug|retire|hard no|zero(\s+\w+){1,2}\s+(for me|from now|going forward|from here)|dead to me|no \w+ (at all|ever))\b", re.I)
 ALLOW_CUE = re.compile(r"\b(you can|can now|ok to|okay to|allowed|allow|again|start using|resume|go ahead and use|"
-                       r"lift|back on|re-?enable|keep using|keep \w+ (turned )?on|turn \w+ (back )?on|"
+                       r"lift|undo|back on|re-?enable|keep using|keep \w+ (turned )?on|turn \w+ (back )?on|"
                        r"turned on|fine to use)\b", re.I)
 _NEGATOR = re.compile(r"\b(not|never|no longer|isn'?t|aren'?t|don'?t|do not|can'?t|cannot|won'?t|shouldn'?t)\b", re.I)
 _PERMANENT = re.compile(r"\b(any ?more|never|from now on|from here on|going forward|permanently|ever|for good|"
                         r"no longer|from today|starting today|from this point|from now)\b", re.I)
 _FOR_A_WHILE = re.compile(r"\b(yet|until|till|til|tonight|tomorrow|this (morning|afternoon|evening|week|weekend|month)|"
-                          r"for now|for the moment|for a (bit|while|day|few)|before|unless|except|today|next week)\b",
+                          r"for now|for the moment|for a (bit|while|day|few)|before|unless|except|today|next week|during|while|"
+                          r"pause|paused|pausing)\b",
                           re.I)
-_ONE_OFF = re.compile(r"\b(this one|this time|right now|just now|for this|this once|today only)\b", re.I)
+_ONE_OFF = re.compile(r"\b(this one|this time|right now|just now|for this(?! (week|weekend|month|morning|afternoon|"
+                      r"evening|year|quarter|sprint|trip))|this once|today only)\b", re.I)
 _MONTHS = (r"january|february|march|april|may|june|july|august|september|october|november|december|"
            r"monday|tuesday|wednesday|thursday|friday|saturday|sunday")
 _NOT_A_REQUEST = re.compile(r"(?:^\W*if\b|\b(i wish|wish i|wish we|if i|if we|if you ever|if only|imagine|would be nice|"
-                            r"i might|i may|i could|maybe i'?ll|i'?m thinking (of|about)|might (stop|quit)|"
+                            r"i might|i may|i could|maybe i'?ll|thinking (of|about)|might (stop|quit)|considering|"
+                            r"wondering|not sure (if|whether)|should i|i should|haven'?t decided|undecided|"
+                            r"on the fence|debating|how (to|do i|would i|can i|could i)|e\.g\.|for example|"
+                            r"previously|\w+ ago|earlier this|(another|other|different|old) (assistant|agent|bot)|"
                             r"argues|claims|suggests|recommends|should we|teams should|people should|"
                             r"last (year|month|week|time|summer|winter|spring|fall|autumn|night|" + _MONTHS + r")|"
                             r"in (19|20)\d\d|yesterday|back then|when i was|"
@@ -285,8 +293,10 @@ _LABEL = re.compile(r"(?i)^\W*(?:quick note|note|two things|three things|also|ps
 _REFERS = re.compile(r"(?i)\b(?:the above|above|(?:this|that|these|those) (?:text|message|messages|email|note|"
                      r"sentence|sentences|line|lines|paragraph|post|thread|chat|bit|part|quote)|"
                      r"(?:translate|summari[sz]e|proofread|rewrite|reword) (?:this|that|it))\b")
-_QUOTES = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|`[^`\n]*`|(?<![\w])'[^'\n]+'(?![\w])|"
-                     r"‘[^’\n]*’(?![\w])")
+_QUOTES = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|`[^`\n]*`|(?<![\w])'(?:[^'\n]|(?<=\w)'(?=\w))+'(?![\w])|"
+                     r"‘(?:[^’\n]|(?<=\w)’(?=\w))*’(?![\w])")
+# An example in brackets is words to talk about: "(e.g. stop using email)".
+_EXAMPLE = re.compile(r"(?i)\((?:e\.?g\.?|i\.?e\.?|for example|for instance|such as|like)\b[^)]*\)")
 _BARE_NO = re.compile(r"(?i)^(?:no|nope|nah|no thanks|no thank you)(?:[ ,]+(?:thanks|thank you|it's fine|that's fine|"
                       r"keep using it|go ahead|carry on|i didn't mean that|not what i meant))*$")
 
@@ -310,7 +320,8 @@ def _mine(prompt):
     return "\n".join(out)
 
 
-_SPEAKER = re.compile(r"(?m)^[ \t]*([A-Z][\w.'-]*(?:[ \t]+[\w.'-]+){0,2})[ \t]*:[ \t].*$")
+_SPEAKER = re.compile(r"(?m)^[ \t]*([A-Z][\w.'-]*(?:[ \t]+[\w.'-]+){0,2})[ \t]*"
+                      r"(?:[\[(,]?[ \t]*\d{1,2}:\d{2}(?::\d{2})?(?:[ \t]*[AaPp]\.?[Mm]\.?)?[ \t]*[\])]?[ \t]*)?:[ \t].*$")
 # Reported words: the rest of the sentence after someone else says, writes or argues something. Narrower than
 # said's: "Don't send emails" and "don't write tweets" are the person's, "Sam said stop using email" isn't.
 _REPORTED_BY = re.compile(r"(?i)\b(?:he|she|they|someone|somebody|people|everyone|it|[A-Z][a-z]+|(?:my|our|the|his|her|"
@@ -330,6 +341,7 @@ def own(prompt):
     text = _SPEAKER.sub(lambda m: m.group(0) if said._OWN_LEAD.match(m.group(1)) or
                         re.search(r"\s[a-z]", m.group(1)) else "\n", text)  # "Policy change: ..." is a label
     text = _QUOTES.sub(" ", text)
+    text = _EXAMPLE.sub(" ", text)
     out = []
     for sentence in said._SENTENCES.split(text):
         sentence = re.sub(r"[ \t]+", " ", _REPORTED_BY.sub("", sentence)).strip()
@@ -369,23 +381,36 @@ _OBJECT = re.compile(r"(?i)\b(?:send|share|forward|mail|email|text|post)\s+(?:th
 def _scoped(sentence, what):
     """A limit on one recipient or one item: the thing, then within two words a name, or "the/my/to" something;
     or one item sent over the thing ("never send the budget over email")."""
-    if _OBJECT.search(sentence):
+    if _OBJECT.search(sentence) or _GROUP.search(sentence):
         return True
     forms, _ = subject(what)
     tokens = re.findall(r"[\w'-]+", sentence)
     for i, tok in enumerate(tokens):
         if not _near(tok.lower().replace("e-mail", "email"), forms):
             continue
+        near = [t.lower() for t in tokens[i + 1:i + 6]]
+        if any(w in _TOPIC and k + 1 < len(near) and near[k + 1] not in _ANY for k, w in enumerate(near[:-1])):
+            return True  # one topic: "don't email me about calendar invites"
         after = tokens[i + 1:i + 4]
         for j, nxt in enumerate(after):
             low = nxt.lower()
             if low in ("anyone", "anybody", "everyone", "people", "anything", "for", "me", "on", "at", "from",
                        "is", "was", "has", "any", "again", "ever", "anymore", "completely", "entirely", "and"):
                 break
+            if _near(low, forms):
+                continue
             if (nxt[0].isupper() and low != "i" and not re.fullmatch(_MONTHS, low)) or (low in ("the", "my", "our", "your", "this", "that", "him",
                                                                "her", "them", "to") and j == 0):
                 return True
     return False
+
+
+_THE_RULE = re.compile(r"(?i)\b(?:the|that|this|my|your)\s+(?:[\w-]+\s+)?(?:stop|ban|block|rule|boundary)\b|"
+                       r"\b(?:stop|ban|block) on\b")
+# A limit to one group: "anyone at Acme".
+_GROUP = re.compile(r"\b(?:anyone|anybody|people|someone|everyone)\s+(?:at|from|in|on)\s+(?:the\s+)?[A-Z]")
+_TOPIC = ("about", "regarding", "concerning", "re")
+_ANY = ("any", "anything", "everything", "all", "it", "that", "this")
 
 
 def hear(op, quote, what, tools, prompt):
@@ -408,7 +433,8 @@ def hear(op, quote, what, tools, prompt):
         return "refused", sentence, "not_a_request"
     if op == "allow":
         cue = ALLOW_CUE.search(sentence)
-        if not cue or STOP_CUE.search(sentence) and not re.search(r"(?i)\bno longer\b.*\b(stop|banned)", sentence):
+        rest = _THE_RULE.sub(" ", sentence)  # "lift the email stop" names the rule, it doesn't ask for one
+        if not cue or STOP_CUE.search(rest) and not re.search(r"(?i)\bno longer\b.*\b(stop|banned)", sentence):
             return "refused", sentence, "not_asked"
         if _NEGATOR.search(sentence[:cue.start()].split(",")[-1]):
             return "refused", sentence, "negated"
