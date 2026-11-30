@@ -61,7 +61,7 @@ INSTRUCTIONS = """These tools serve the person's thou store: plain files they ow
 - A briefing ends with what you read and what you couldn't read, even when the person asks for short answers.
 {consent}
 - If the person asks to turn memory off, or to stop remembering, call off at once. It needs nothing more than their request.
-- If the person tells you to stop using a tool, service or kind of action (such as "don't use email any more"), call stop at once with their words as quote. It is a standing rule, not a memory, so don't propose it. The host enforces it in every session. When a task needs something the person stopped, tell them the rule and ask whether to lift it; if they say to use it again, call allow.
+- If the person tells you to stop using a tool, service or kind of action (such as "don't use email any more"), call stop at once with their words as quote. It is a standing rule, not a memory, so don't propose it. If they may be setting a boundary but don't say so plainly (such as "email is off the table for me now"), still call stop with their words: the host holds it and you ask them, so a boundary is never dropped. Never route a boundary to remember. The host enforces it in every session. When a task needs something the person stopped, tell them the rule and ask whether to lift it; if they say to use it again, call allow.
 - Reach the store only through these tools, never with file or shell tools."""
 
 # Where the client doesn't ask the person before a call, the changes are the person's to make.
@@ -418,25 +418,42 @@ def _with_rules(host, answer):
 
 def _stop(host, args, heard):
     """F1 prototype: like off, a stop needs only the person's request. Where the server has their latest
-    message, the quote must be their words and ask to stop; where it has none, the stop goes ahead, since it
-    only takes power away."""
+    message, the quote must be words they wrote themselves, not pasted ones. If those words plainly ask to stop,
+    the rule takes effect; if they may set a boundary but don't say so plainly ("Email is off the table for me
+    now."), the host holds it as a question for the person (F6) rather than dropping it. A yes to that question
+    makes it a stop. Where the server has no message, the stop goes ahead, since it only takes power away."""
     quote = args.get("quote") or ""
-    ok = standing.heard(quote, _latest_prompt(heard), standing.STOP_CUE)
-    if ok is False:
-        raise HostError("not_said", "The person's latest message doesn't ask, in the words you quoted, to stop "
-                                    "using something. Quote their own words that ask for it.")
+    what = args.get("what")
+    prompt = _latest_prompt(heard)
+    got = standing.hear(quote, prompt, standing.STOP_CUE)
+    held = standing.pending(host.root, what) if what else None
+    if got == "unclear" and held and standing.CONFIRM_CUE.search(quote):
+        got = "yes"
+    if got == "pasted":
+        raise HostError("not_said", "The words you quoted aren't in a sentence the person wrote themselves in their "
+                                    "latest message. Pasted or quoted text can't set a standing rule. Quote their "
+                                    "own words.")
+    kind = "ask" if got == "unclear" else "stop"
     try:
-        rule = standing.add(host.root, args.get("what"), args.get("tools") or [], quote)
+        rule = standing.add(host.root, what, args.get("tools") or (held or {}).get("tools") or [], quote, kind)
     except ValueError as exc:
         raise HostError("bad_request", str(exc))
+    if kind == "ask":
+        return {"receipt": "Held: %s. I won't use it until you tell me whether you meant to stop it." % rule["what"],
+                "ask": "Did you mean I should stop using %s? Say yes to make it a standing rule, or no to keep "
+                       "using it." % rule["what"], "rule": rule}
     return {"receipt": "Stopped: %s. I won't use it in any session until you say so." % rule["what"],
             "rule": rule}
 
 
 def _allow(host, args, heard):
-    """Lifting a rule gives power back, so it needs the person's words, checked, as remember does."""
+    """Lifting a rule gives power back, so it needs the person's own words, checked, as remember does. A held
+    boundary is the host's question, so a plain no from the person lifts it too."""
     quote = args.get("quote") or ""
-    ok = standing.heard(quote, _latest_prompt(heard), standing.ALLOW_CUE)
+    prompt = _latest_prompt(heard)
+    held = standing.pending(host.root, args.get("what") or "")
+    ok = standing.hear(quote, prompt, standing.ALLOW_CUE) == "yes" or (
+        held is not None and standing.hear(quote, prompt, standing.DECLINE_CUE) == "yes")
     if not ok:
         raise HostError("not_said", "Only the person's own words, in their latest message, can lift a standing "
                                     "rule. Quote the words where they ask.")
