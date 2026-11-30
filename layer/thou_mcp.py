@@ -480,6 +480,7 @@ def _stop(host, args, heard):
     got, sentence, why = standing.hear("stop", args.get("quote") or "", what, tools, prompt)
     if got == "refused":
         raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
+    tools = standing.related(tools, what, sentence)
     firm = next((r for r in standing.read(host.root) if r["what"] == standing._plain(what) and r["kind"] == "stop"),
                 None)
     if firm and got == "held":
@@ -512,7 +513,7 @@ def _allow(host, args, heard):
                  standing._key(what) in r["tools"]), None)
     if held and standing.answers(prompt, mark, held, "no"):
         pass
-    elif rule and rule["kind"] == "stop" and standing.answers(prompt, mark, rule, "lift"):
+    elif rule and standing.answers(prompt, mark, rule, "lift"):
         pass
     else:
         got, _, why = standing.hear("allow", args.get("quote") or "", rule["what"] if rule else what,
@@ -521,14 +522,14 @@ def _allow(host, args, heard):
             raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
         if not rule:
             raise HostError("absent", "There is no standing rule for %s." % what)
-        if rule["kind"] == "stop":
-            asked = "%s:%s" % mark if mark and mark[0] else None
-            standing.add(host.root, rule["what"], rule["tools"], rule["words"], "stop", asked=asked, who=_who(host),
-                         since=rule["since"])
-            return {"receipt": "Asked: lift %s? The rule holds until they confirm." % rule["what"],
-                    "ask": "You set a standing rule: \"%s\". Lift it, so I can use %s again? To lift it, reply with a "
-                           "yes that names it, such as \"yes, lift the %s rule\"." %
-                           (standing.clean(rule["words"]), rule["what"], rule["what"])}
+        # A held rule too: one sentence alone never clears what blocks a tool (Neon T6 F3-m1).
+        asked = standing.LIFT + "%s:%s" % mark if mark and mark[0] else None
+        standing.add(host.root, rule["what"], rule["tools"], rule["words"], rule["kind"], asked=asked,
+                     who=_who(host), since=rule["since"])
+        return {"receipt": "Asked: lift %s? The rule holds until they confirm." % rule["what"],
+                "ask": "You set a standing rule: \"%s\". Lift it, so I can use %s again? To lift it, reply with a "
+                       "yes that names it, such as \"yes, lift the %s rule\"." %
+                       (standing.clean(rule["words"]), rule["what"], rule["what"])}
     removed = standing.remove(host.root, what, who=_who(host))
     if not removed:
         raise HostError("absent", "There is no standing rule for %s." % what)

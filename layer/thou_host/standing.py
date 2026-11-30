@@ -231,6 +231,19 @@ def _change(root, edit, journal, who):
         fs.unlock(token)
 
 
+def related(tools, what, sentence):
+    """The tools an agent named that belong to the rule: their name holds the thing, or the person's sentence names
+    them. "Stop using email" can cover send_email or Gmail's tools, never Bash or Slack's (Neon T6 F3-M1)."""
+    groups, _ = _subject(what)
+    said_ = " ".join(_words(sentence))
+    keep = []
+    for t in tools or []:
+        words = set(_words(t, camel=True))
+        if (groups and all(g & words for g in groups)) or (_tool(t) and " ".join(_words(_tool(t), camel=True)) in said_):
+            keep.append(t)
+    return keep
+
+
 def add(root, what, tools, words, kind="stop", asked=None, who="thou", since=None):
     norm = _plain(what)
     if not norm or not subject(norm)[0]:
@@ -277,9 +290,10 @@ STOP_CUE = re.compile(r"\b(stop|stopping|don'?t|do not|no more|never|done with|q
                       r"leave \w+ out|keep \w+ (out|off)|keep away|stay away|steer clear|ditch|nix|enough (of|with)|"
                       r"not (to )?(use|touch|send)|refrain|cease|disable|shut (off|down)|cut off|swear off|"
                       r"sworn off|pull the plug|retire|hard no|zero(\s+\w+){1,2}\s+(for me|from now|going forward|from here)|dead to me|no \w+ (at all|ever))\b", re.I)
-ALLOW_CUE = re.compile(r"\b(you can|can now|ok to|okay to|allowed|allow|again|start using|resume|go ahead and use|"
+ALLOW_CUE = re.compile(r"\b(you can|can now|ok to|okay to|allowed|allow(?![- ]?list)|again|start using|resume|go ahead and use|"
                        r"lift|undo|unblock|(?:remove|clear|drop|delete|cancel) (?:the|that|this|my|your)\b|back on|re-?enable|keep using|keep \w+ (turned )?on|turn \w+ (back )?on|"
-                       r"turned on|fine to use)\b", re.I)
+                       r"turned on|fine to use|(?:is|are|'s) (?:fine|ok|okay|allowed)(?: again| now| to use)?|fine again|ok again|"
+                       r"okay again)\b", re.I)
 _NEGATOR = re.compile(r"\b(not|never|no longer|isn'?t|aren'?t|don'?t|do not|can'?t|cannot|won'?t|shouldn'?t)\b", re.I)
 _PERMANENT = re.compile(r"\b(any ?more|never|from now on|from here on|going forward|permanently|ever|for good|"
                         r"no longer|from today|starting today|from this point|from now)\b", re.I)
@@ -296,7 +310,8 @@ _NOT_A_REQUEST = re.compile(r"(?:^\W*if\b|\b(i wish|wish i|wish we|if i|if we|if
                             r"i might|i may|i could|maybe i'?ll|thinking (of|about)|might (stop|quit)|considering|"
                             r"wondering|not sure (if|whether)|should i|i should|haven'?t decided|undecided|"
                             r"on the fence|debating|how (to|do i|would i|can i|could i)|e\.g\.|for example|"
-                            r"before (?:i|we) (?:stop|quit|ban|disable|turn|drop|cut|lift|allow)|previously|\w+ ago|"
+                            r"before (?:i|we) (?:stop|quit|ban|disable|turn|drop|cut|lift|allow)|previously|\w+ ago|a while back|"
+                            r"(?:another|other|different|old) (?:tool|app)|according to|as per|"
                             r"(?:was|were|been|being) (?:told|asked|advised|recommended|warned|instructed)|"
                             r"recommended by|warns|warned|advises|advised|(?:says|said|tells|told) (?:us|people|you) to|earlier this|(another|other|different|old) (assistant|agent|bot)|"
                             r"argues|claims|suggests|recommends|should we|teams should|people should|"
@@ -339,7 +354,7 @@ def _mine(prompt):
     return "\n".join(out)
 
 
-_SPEAKER = re.compile(r"(?m)^[ \t]*([A-Z][\w.'-]*(?:[ \t]+[\w.'-]+){0,2})[ \t]*"
+_SPEAKER = re.compile(r"(?m)^[ \t]*([A-Z][\w.'-]*(?:[ \t]+[\w.'-]+){0,2})[ \t]*(?:\([^)\n]{1,40}\)[ \t]*)?"
                       r"(?:[\[(,]?[ \t]*\d{1,2}:\d{2}(?::\d{2})?(?:[ \t]*[AaPp]\.?[Mm]\.?)?[ \t]*[\])]?[ \t]*)?:[ \t].*$")
 # Reported words: the rest of the sentence after someone else says, writes or argues something. Narrower than
 # said's: "Don't send emails" and "don't write tweets" are the person's, "Sam said stop using email" isn't.
@@ -347,12 +362,15 @@ _REPORTED_BY = re.compile(r"(?i)\b(?:he|she|they|someone|somebody|people|everyon
                           r"their) [\w-]+|\w+'s [\w-]+)\s+(?:\w+ly\s+)?(?:says?|said|wrote|writes|told|tells|asks?|asked|"
                           r"texted|messaged|emailed|replied|argues|argued|claims?|claimed|suggests?|suggested|"
                           r"thinks?|thought|wants?|wanted|recommends?|recommended|insists?|insisted)\b.*|"
-                          r"\baccording to\b.*")
+                          r"(?!)")
 
 
 # A pasted email: header lines and the rest of their paragraph. A pasted record: a paragraph of key: value lines.
 _HEADERS = re.compile(r"(?mi)^[ \t]*(?:from|to|cc|bcc|subject|date|sent|reply-to)[ \t]*:[^\n]*(?:\n(?![ \t]*\n)[^\n]*)*")
-_FIELDS = re.compile(r"(?:[ \t]*[A-Za-z][\w -]{0,20}:[ \t]+[^\n]*\n?){2,}")
+_FIELD = r"[ \t]*[A-Za-z][\w -]{0,20}:[ \t]+[^\n]*"
+_FIELDS = re.compile(r"(?:%s\n)+%s" % (_FIELD, _FIELD))
+_ROW = r"[^\n]*[,\t|][^\n]*[,\t|][^\n]*"
+_TABLE = re.compile(r"(?:%s\n)+%s" % (_ROW, _ROW))  # a pasted table: rows of separated cells
 _SPEAKER_AT = re.compile(r"[A-Z][\w.'-]*\s+(?:from|at|in|of|on)\s+\S")
 
 
@@ -364,7 +382,8 @@ def own(prompt):
     text = said._FENCE.sub("\n", text)
     text = said._PASTED.sub("\n", text)
     text = _HEADERS.sub("\n", text)
-    text = "\n\n".join(p for p in re.split(r"\n[ \t]*\n", text) if not _FIELDS.fullmatch(p.strip()))
+    text = "\n\n".join(p for p in re.split(r"\n[ \t]*\n", text)
+                         if not _FIELDS.fullmatch(p.strip()) and not _TABLE.fullmatch(p.strip()))
     text = _SPEAKER.sub(lambda m: m.group(0) if said._OWN_LEAD.match(m.group(1)) or
                         (re.search(r"\s[a-z]", m.group(1)) and not _SPEAKER_AT.match(m.group(1)))
                         else "\n", text)  # "Policy change: ..." is a label, "Sam from IT: ..." a speaker
@@ -448,7 +467,8 @@ _AUDIENCE = {"client", "clients", "customer", "customers", "vendor", "vendors", 
 _THE_RULE = re.compile(r"(?i)\b(?:the|that|this|my|your)\s+(?:[\w-]+\s+)?(?:stop|ban|block|rule|boundary)\b|"
                        r"\b(?:stop|ban|block) on\b")
 # A limit to one group: "anyone at Acme".
-_GROUP = re.compile(r"\b(?:anyone|anybody|people|someone|everyone)\s+(?:at|from|in|on)\s+(?:the\s+)?[A-Z]")
+_GROUP = re.compile(r"\b(?:anyone|anybody|people|someone|everyone)\s+(?:at|from|in|on)\s+(?:the\s+)?[A-Z]|"
+                    r"(?i:\b(?:outside|except|other than|apart from|besides|beyond)\s+(?:of\s+)?(?:the\s+|my\s+|our\s+)?\w)")
 _TOPIC = ("about", "regarding", "concerning", "re")
 _ANY = ("any", "anything", "everything", "all", "it", "that", "this")
 
@@ -496,20 +516,25 @@ def _next(mark, asked):
     return mark[0] == session and number.isdigit() and mark[1] == int(number) + 1
 
 
+LIFT = "lift@"  # an asked mark for lifting a rule, not for confirming a held one
 _YES_LEAD = re.compile(r"(?i)^\W*(?:yes|yeah|yep|yup|sure|ok|okay|correct|please do|go ahead|do it)\b")
 
 
 def answers(prompt, mark, held, kind):
     """Whether the person's latest message, the one right after the host asked, answers it: a bare yes (kind "yes")
     or a bare no ("no") to a held rule, or a yes that names the rule (kind "lift") to lifting a standing one."""
-    if held is None or prompt is None or not _next(mark, held.get("asked")):
+    asked = held.get("asked") if held else None
+    lifting = bool(asked) and asked.startswith(LIFT)
+    if held is None or prompt is None or lifting != (kind == "lift") or \
+            not _next(mark, asked[len(LIFT):] if lifting else asked):
         return False
     sentences = own(prompt)  # a quoted "Yes" is no answer
     if kind == "yes":
         return len(sentences) == 1 and said.is_yes(sentences[0])
     if kind == "lift":
         # A lift is confirmed only by a yes that names the rule: a bare yes may answer some other question.
-        return any(names(x, held["what"], held["tools"]) and (_YES_LEAD.match(x) or ALLOW_CUE.search(x)) and
+        return any(names(x, held["what"], held["tools"]) and _YES_LEAD.match(x) and
+                   ALLOW_CUE.search(_YES_LEAD.sub(" ", x)) and
                    not _question(x) and not _NOT_A_REQUEST.search(x) and
                    not STOP_CUE.search(_THE_RULE.sub(" ", x)) and not _NEGATOR.search(_THE_RULE.sub(" ", x))
                    for x in sentences)

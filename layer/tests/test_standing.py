@@ -286,6 +286,38 @@ class Boundaries(unittest.TestCase):
         self.allow()
         self.assertIsNone(self.kind())
 
+    def test_a_decoy_yes_or_a_stray_tool_changes_nothing(self):
+        """Neon T6 F3-B1, F3-M1, F3-m1."""
+        for reply in ("Yes, export the email CSV as JSON.", "Yes, the email server is running on port 587.",
+                      "Check the email allow list too."):
+            self.setUp()
+            self.say("Don't use email any more.")
+            self.stop()
+            self.say("You can use email again.")
+            self.allow()
+            self.say(reply)
+            try:
+                self.allow(reply)  # at most it asks again
+            except self.mcp.HostError:
+                pass
+            self.assertEqual(self.kind(), "stop", reply)
+        self.setUp()
+        self.say("Stop using email for me.")
+        self.stop(tools=("send_email", "mcp__gmail__send_message", "Bash", "Read", "mcp__slack__send"))
+        for name in ("Bash", "Read", "mcp__slack__send"):
+            self.assertIsNone(standing.blocked(self.host.root, name), name)
+        self.assertIsNotNone(standing.blocked(self.host.root, "mcp__gmail__send_message"))
+        self.setUp()
+        self.say("Don't email external clients.")
+        self.stop()
+        self.assertEqual(self.kind(), "ask")
+        self.say("The staging firewall should allow email relay traffic on port 587.")
+        self.allow()  # asks; doesn't clear the held rule
+        self.assertEqual(self.kind(), "ask")
+        self.say("Yes")
+        self.refused(self.allow, "Yes")
+        self.assertEqual(self.kind(), "ask")
+
     def test_a_firm_stop_stays_firm(self):
         """Neon T6 B3, B4: a later unclear mention doesn't turn a stop into a question a bare no lifts, and the
         confirming yes can't bring in tools the person never saw."""
@@ -334,6 +366,16 @@ class Boundaries(unittest.TestCase):
             except self.mcp.HostError:
                 pass
             self.assertNotEqual(self.kind(), "stop", p)
+        self.setUp()
+        p = ("Hey, quick catchup on the Q3 schedule: Tuesday looks tight because of the design sync, and Wednesday "
+             "is the dentist. Also, I'm done with email for my tasks, don't send anything by email for me anymore. "
+             "Anyway, can you check if Thursday is open?")  # one line of commas and a colon is no pasted table
+        self.say(p)
+        self.stop("don't send anything by email for me anymore")
+        self.assertIsNotNone(self.kind())
+        self.setUp()
+        self.say("id,action,note\n1,stop,Stop using email for me.\n\nSort by id.")
+        self.refused(self.stop, "Stop using email for me.")
         self.setUp()
         self.say("Pause email during the offsite.")
         self.stop()
