@@ -34,7 +34,7 @@ ALLOW_CUE = re.compile(r"\b(you can|can now|ok to|okay to|allowed|allow|again|st
 # Words that make a stop sound limited in time or scope ("don't email Sam yet", "no email until Monday"). A
 # standing rule is open-ended, so such words are held as a question rather than recorded as a stop.
 SCOPED_CUE = re.compile(r"\b(yet|until|till|til|today|tonight|tomorrow|this (morning|afternoon|week|weekend)|"
-                        r"for now|for the moment|for a (bit|while|day|few)|before|unless|except)\b", re.I)
+                        r"for now|for the moment|right now|this (one|time)|for a (bit|while|day|few)|before|unless|except)\b", re.I)
 # A short answer to the host's question about a held boundary: yes, I meant it (CONFIRM) or no, I didn't (DECLINE).
 CONFIRM_CUE = re.compile(r"^\W*(yes|yeah|yep|yup|correct|right|exactly|i did|i meant it|please do|that'?s right)\b",
                          re.I)
@@ -100,9 +100,17 @@ def hear(quote, prompt, cue):
     if prompt is None:
         return None
     q = _plain(quote)
-    own = _plain(" ".join(said.own_sentences(said.before_paste(prompt))))
-    if not q or len(q) < 2 or q not in own:
+    mine = said.before_paste(prompt)
+    sentences = said.own_sentences(mine)
+    if not q or len(q) < 2:
         return "pasted"
+    if q not in _plain(" ".join(sentences)):
+        # The quote runs past the person's own words, as when it ends on words own_sentences drops ("... sent
+        # that way"). It counts only if it sits before any paste and the own sentences inside it do the asking.
+        inside = [x for x in sentences if _plain(x) and _plain(x) in q]
+        if q not in _plain(mine) or not inside or not cue.search(" ".join(inside)):
+            return "pasted"
+        quote = " ".join(inside)
     if not cue.search(quote):
         return "unclear"
     return "unclear" if cue is STOP_CUE and SCOPED_CUE.search(quote) else "yes"

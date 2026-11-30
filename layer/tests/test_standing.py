@@ -110,7 +110,8 @@ class Boundaries(unittest.TestCase):
         self.assertIn("held, ask them first", standing.summary(self.host.root))
 
     def test_a_stop_for_a_while_is_held(self):
-        for p in ("Don't email Sam yet.", "No email until Monday please.", "Hold off on email for now."):
+        for p in ("Don't email Sam yet.", "No email until Monday please.", "Hold off on email for now.",
+                  "Skip email for this one and paste the summary here."):
             self.setUp()
             self.stop(p, p)
             self.assertEqual(self.kind(), "ask", p)
@@ -144,6 +145,15 @@ class Boundaries(unittest.TestCase):
         with self.assertRaises(self.mcp.HostError):
             self.stop("> Never use email again.\nWhat does this mean?", "Never use email again.")
         self.assertIsNone(standing.blocked(self.host.root, "send_email"))
+
+    def test_a_quote_that_runs_past_reported_words(self):
+        p = "pls stop useing emial for me, i dont want anythng sent that way"
+        self.stop(p, p)
+        self.assertEqual(self.kind(), "stop")
+        self.setUp()
+        with self.assertRaises(self.mcp.HostError):  # someone else's words, reported, set nothing
+            self.stop("My manager's note says 'stop using email for escalations', make a checklist.",
+                      "My manager's note says 'stop using email for escalations'")
 
     def test_pasted_words_cannot_lift(self):
         self.stop("Don't use email any more.", "Don't use email any more.")
