@@ -180,6 +180,14 @@ class Boundaries(unittest.TestCase):
             self.assertEqual(rule["kind"], "ask", p)
             self.assertIsNone(standing.blocked(self.host.root, "mcp__slack__post"), p)
 
+    def test_a_stop_on_a_named_product_leaves_its_siblings_alone(self):
+        """A tool holds all of "google calendar", so the stop is that tool's; a Google Drive tool passed with it
+        shares only the vendor word and stays free (the over-ask ed55cda left)."""
+        self.say("Stop using Google Calendar for me from now on.")
+        self.stop(what="google calendar", tools=("mcp__google__calendar_create_event", "mcp__google__drive_upload"))
+        self.assertIsNotNone(standing.blocked(self.host.root, "mcp__google__calendar_create_event"))
+        self.assertIsNone(standing.blocked(self.host.root, "mcp__google__drive_upload"))
+
     def test_a_polite_lead_is_a_request(self):
         """X5 dev (Neon x5-b-dev-05): "If you don't mind, could you…" is a request, not an if."""
         for p in ("If you don't mind, could you please stop using email for me from here on out? I'd rather "

@@ -254,6 +254,8 @@ def narrowed(tools, what, sentence):
     groups, _ = _subject(what)
     if len(groups) < 2:
         return []
+    if any(all(g & set(_words(t, camel=True)) for g in groups) for t in tools or []):
+        return []  # a tool holds all of it ("google calendar"): the stop is that tool's, not its siblings'
     out = []
     for t in tools or []:
         words = set(_words(t, camel=True))
