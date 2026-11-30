@@ -480,7 +480,11 @@ def _stop(host, args, heard):
     got, sentence, why = standing.hear("stop", args.get("quote") or "", what, tools, prompt)
     if got == "refused":
         raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
-    tools = standing.related(tools, what, sentence)
+    kept = standing.related(tools, what, sentence)
+    part = [t for t in standing.narrowed(tools, what, sentence) if t not in kept]
+    if part:
+        got, kept = "held", kept + part  # "emailing Sam": the host blocks the email tool and asks
+    tools = kept
     firm = next((r for r in standing.read(host.root) if r["what"] == standing._plain(what) and r["kind"] == "stop"),
                 None)
     if firm and got == "held":

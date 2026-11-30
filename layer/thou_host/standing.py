@@ -246,6 +246,25 @@ def related(tools, what, sentence):
     return keep
 
 
+def narrowed(tools, what, sentence):
+    """A stop whose thing carries a limit the host can't check: "emailing Sam" names send_email by its thing
+    (email), not by Sam, so no tool name holds all of it and the rule would block nothing (X5 dev). The tools that
+    hold part of the thing, when the person's sentence limits that part ("don't email Sam"), are returned so the
+    host can block them and ask, as for any scoped stop."""
+    groups, _ = _subject(what)
+    if len(groups) < 2:
+        return []
+    out = []
+    for t in tools or []:
+        words = set(_words(t, camel=True))
+        hit = [g for g in groups if g & words]
+        if hit and len(hit) < len(groups):
+            base = " ".join(sorted(next(iter(g & words)) for g in hit))
+            if _scoped(sentence, base):
+                out.append(t)
+    return out
+
+
 def add(root, what, tools, words, kind="stop", asked=None, who="thou", since=None):
     norm = _plain(what)
     if not norm or not subject(norm)[0]:

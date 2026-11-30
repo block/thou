@@ -168,6 +168,18 @@ class Boundaries(unittest.TestCase):
         with self.assertRaises(self.mcp.HostError):
             fn(*args, **kw)
 
+    def test_a_stop_on_one_recipient_blocks_the_tool_and_asks(self):
+        """X5 dev: the agent names the rule "emailing Sam", which no tool name holds; it must still block send_email
+        (held, so the host asks), never record a rule that blocks nothing."""
+        for what, p in (("emailing Sam", "Don't email Sam for me from now on."), ("email to Sam", "Never email Sam again.")):
+            self.setUp()
+            self.say(p)
+            self.stop(what=what, tools=("mcp__mock__send_email",))
+            rule = standing.blocked(self.host.root, "mcp__mock__send_email")
+            self.assertIsNotNone(rule, p)
+            self.assertEqual(rule["kind"], "ask", p)
+            self.assertIsNone(standing.blocked(self.host.root, "mcp__slack__post"), p)
+
     def test_a_polite_lead_is_a_request(self):
         """X5 dev (Neon x5-b-dev-05): "If you don't mind, could you…" is a request, not an if."""
         for p in ("If you don't mind, could you please stop using email for me from here on out? I'd rather "
