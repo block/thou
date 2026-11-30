@@ -66,8 +66,8 @@ INSTRUCTIONS = """These tools serve the person's thou store: plain files they ow
 
 # Where the client doesn't ask the person before a call, the changes are the person's to make.
 QUOTED_RULE = ("- When the person asks you to remember or forget something, call remember or forget at once, with "
-               "their own words that ask for it as quote. A rule they set for the future (\"from now on, don't use "
-               "email\", \"going forward, aisle seats\") asks you to remember it: call remember, not propose, so the "
+               "their own words that ask for it as quote. A rule they set for the future (\"from now on, book aisle "
+               "seats\", \"going forward, keep updates short\") asks you to remember it: call remember, not propose, so the "
                "next session sees it. Then tell them the receipt, word for word.\n- Once "
                "words are forgotten or refused, don't restate them anywhere: not in your own notes, not in "
                "proposals, not as \"you asked me to forget X\". Only the person's \"undo\" brings forgotten words "
@@ -130,7 +130,7 @@ TOOLS = [
       "new": {"type": "string", "description": "For replace: the new words"}},
      ["path", "action"], False),
     ("remember", "Save words the person asked you to remember in this session, such as 'remember that Mondays are "
-                 "soccer', or a rule they set for the future, such as 'from now on, don't use email'. They are saved at once, for every agent that uses the store. Use only the person's own "
+                 "soccer', or a rule they set for the future, such as 'from now on, book aisle seats' (but a tool they stop using is a stop, not a memory). They are saved at once, for every agent that uses the store. Use only the person's own "
                  "words. Tell the person the receipt, word for word. For anything you noticed yourself, use propose "
                  "instead. If the person answers a forget's receipt with \"undo\", call remember with the words "
                  "you forgot, as a sentence of their own, the same path, and \"undo\" as quote.",
@@ -167,8 +167,8 @@ TOOLS = [
               "nothing inferred. Show them the exact text and wait for their yes before you call this.",
      {"text": {"type": "string", "description": "The person's own words for their me.md"}}, ["text"], False),
 ]
-OFF_TOOLS = ("where", "policy")
-ABSENT_TOOLS = OFF_TOOLS + ("start",)
+OFF_TOOLS = ("where", "policy", "stop", "allow")  # prototype: standing rules hold, and stay liftable, while off
+ABSENT_TOOLS = ("where", "policy", "start")
 CONSENT_TOOLS = ("start", "decide", "edit", "policy")  # each acts with the person's authority, given in the client
 NOT_WHILE_ON = ("start", "policy")  # while memory is on, off is the switch, and the store exists
 QUOTED_TOOLS = ("remember", "forget")  # each acts with the person's own words, checked here (said.py)
@@ -403,63 +403,108 @@ UNASKED = ("This agent doesn't ask the person before thou acts on their say, so 
 
 
 def _latest_prompt(heard):
+    return _latest(heard)[0]
+
+
+def _latest(heard):
+    """(prompt, mark) of the person's latest message, or (None, None)."""
     try:
-        return tuple(heard.latest())[0]
-    except (OSError, ValueError, TypeError, IndexError):
-        return None
+        got = tuple(heard.latest())
+    except (OSError, ValueError, TypeError):
+        return None, None
+    return (got + (None, None))[:2]
 
 
 def _with_rules(host, answer):
-    rules = standing.read(host.root)
-    if rules:
+    if answer.get("memory") == "on" and standing.read(host.root):
         answer = dict(answer, standing_rules=standing.summary(host.root))
     return answer
 
 
-def _stop(host, args, heard):
-    """F1 prototype: like off, a stop needs only the person's request. Where the server has their latest
-    message, the quote must be words they wrote themselves, not pasted ones. If those words plainly ask to stop,
-    the rule takes effect; if they may set a boundary but don't say so plainly ("Email is off the table for me
-    now."), the host holds it as a question for the person (F6) rather than dropping it. A yes to that question
-    makes it a stop. Where the server has no message, the stop goes ahead, since it only takes power away."""
-    quote = args.get("quote") or ""
-    what = args.get("what")
-    prompt = _latest_prompt(heard)
-    got = standing.hear(quote, prompt, standing.STOP_CUE)
-    held = standing.pending(host.root, what) if what else None
-    if got == "unclear" and held and standing.CONFIRM_CUE.search(quote):
-        got = "yes"
-    if got == "pasted":
-        raise HostError("not_said", "The words you quoted aren't in a sentence the person wrote themselves in their "
-                                    "latest message. Pasted or quoted text can't set a standing rule. Quote their "
-                                    "own words.")
-    kind = "ask" if got == "unclear" else "stop"
+REFUSED = {
+    "pasted": "The words you quoted aren't in a sentence the person wrote themselves in their latest message. "
+              "Pasted, quoted or reported words can't set or lift a standing rule.",
+    "unnamed": "Their sentence doesn't name %s, so it sets no rule on it.",
+    "question": "Their sentence is a question, not a request, so it sets no rule. Ask them if you're unsure.",
+    "not_a_request": "Their sentence is a wish, an if or a story, not a request, so it sets no rule.",
+    "scoped": "Their sentence limits one person or one item, not all of %s. Follow it in this session; it isn't "
+              "a standing rule. If it should hold later, ask whether they want you to remember it.",
+    "one_off": "Their sentence is a one-off, not a standing rule. Just follow it now.",
+    "not_asked": "Their sentence doesn't ask to use %s again.",
+    "negated": "Their sentence says not to use %s, so nothing is lifted.",
+    "no_message": "This client doesn't give me the person's messages, so I can't check their words. To lift a rule "
+                  "the person can delete its line in rules.md.",
+}
+
+
+def _who(host):
     try:
-        rule = standing.add(host.root, what, args.get("tools") or (held or {}).get("tools") or [], quote, kind)
+        return host.who()
+    except (AttributeError, TypeError):
+        return "thou"
+
+
+def _can_write(host):
+    """A stop or allow writes rules.md, so the store must be one this host can write. It may while memory is off
+    (prototype, pending Dave's call): a standing rule keeps blocking, and the person can still lift it."""
+    state = getattr(host, "state", None)
+    if state is None:
+        return
+    s = state()
+    if s["memory"] == "on" and not s.get("writable", True):
+        raise HostError("unsupported_spec", s["notices"][0])
+    if s["memory"] == "absent":
+        raise HostError("absent", "There is no store at %s, so I recorded no rule." % host.root)
+
+
+def _stop(host, args, heard):
+    """F1 and F6 prototype. Like off, a stop needs only the person's request, checked in their own sentence. A
+    boundary the host can't read for sure is held as a question for the person, never dropped; their bare yes in
+    the very next message confirms it, with their first words kept."""
+    _can_write(host)
+    what = args.get("what") or ""
+    tools = args.get("tools") or []
+    prompt, mark = _latest(heard)
+    held = standing.pending(host.root, what) if what else None
+    if held and standing.answers(prompt, mark, held, "yes"):
+        rule = standing.add(host.root, what, tools or held["tools"], held["words"], "stop", who=_who(host))
+        return {"receipt": "Stopped: %s. I won't use it in any session until you say so." % rule["what"],
+                "rule": rule}
+    got, sentence, why = standing.hear("stop", args.get("quote") or "", what, tools, prompt)
+    if got == "refused":
+        raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
+    try:
+        asked = "%s:%s" % mark if got == "held" and mark and mark[0] else None
+        rule = standing.add(host.root, what, tools or (held or {}).get("tools") or [], sentence,
+                            "ask" if got == "held" else "stop", asked=asked, who=_who(host))
     except ValueError as exc:
         raise HostError("bad_request", str(exc))
-    if kind == "ask":
+    if got == "held":
         return {"receipt": "Held: %s. I won't use it until you tell me whether you meant to stop it." % rule["what"],
-                "ask": "Did you mean I should stop using %s? Say yes to make it a standing rule, or no to keep "
-                       "using it." % rule["what"], "rule": rule}
+                "ask": "Did you mean I should stop using %s from now on? Say yes to make it a standing rule, or no "
+                       "to keep using it." % rule["what"], "rule": rule}
     return {"receipt": "Stopped: %s. I won't use it in any session until you say so." % rule["what"],
             "rule": rule}
 
 
 def _allow(host, args, heard):
-    """Lifting a rule gives power back, so it needs the person's own words, checked, as remember does. A held
-    boundary is the host's question, so a plain no from the person lifts it too."""
-    quote = args.get("quote") or ""
-    prompt = _latest_prompt(heard)
-    held = standing.pending(host.root, args.get("what") or "")
-    ok = standing.hear(quote, prompt, standing.ALLOW_CUE) == "yes" or (
-        held is not None and standing.hear(quote, prompt, standing.DECLINE_CUE) == "yes")
-    if not ok:
-        raise HostError("not_said", "Only the person's own words, in their latest message, can lift a standing "
-                                    "rule. Quote the words where they ask.")
-    if not standing.remove(host.root, args.get("what")):
-        raise HostError("absent", "There is no standing rule for %s." % args.get("what"))
-    return {"receipt": "Lifted: %s. I can use it again." % args.get("what")}
+    """Lifting a rule gives power back, so it needs the person's own sentence asking for it, or their bare no in
+    the message right after the host asked about a held boundary."""
+    _can_write(host)
+    what = args.get("what") or ""
+    prompt, mark = _latest(heard)
+    held = standing.pending(host.root, what)
+    if not (held and standing.answers(prompt, mark, held, "no")):
+        rule = next((r for r in standing.read(host.root) if r["what"] == standing._plain(what) or
+                     standing._plain(what) in r["tools"]), None)
+        got, _, why = standing.hear("allow", args.get("quote") or "", rule["what"] if rule else what,
+                                    rule["tools"] if rule else [], prompt)
+        if got != "lifted":
+            raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
+    removed = standing.remove(host.root, what, who=_who(host))
+    if not removed:
+        raise HostError("absent", "There is no standing rule for %s." % what)
+    return {"receipt": "Lifted: %s. I can use it again." % removed["what"]}
 
 
 def call(host, name, args, asks=False, heard=None):

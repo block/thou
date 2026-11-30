@@ -540,7 +540,16 @@ _REMINISCES = re.compile(r"(?i)[ \t]+(?:when|how|the time|that time)\b")
 # don't use email." The phrase must open the clause or close the sentence, so "the project is going forward next week"
 # asks nothing.
 _FUTURE = r"from now on|from here on(?: out)?|going forward|moving forward|from today on|starting (?:now|today)"
-_STANDING = re.compile(r"(?i)(?:^|[,;:]\s*|\b(?:and|so|but|ok|okay)\s+)\W*(?:%s)\b|\b(?:%s)\W*$" % (_FUTURE, _FUTURE))
+_STANDING = re.compile(r"(?i)(?:^|[,;:]\s*|\b(?:and|so|but|ok|okay)\s+)\W*(?P<lead>%s)\b|\b(?P<tail>%s)\W*$"
+                       % (_FUTURE, _FUTURE))
+# Only the phrase is blanked, so the clause break around it stays: "I don't eat meat and from now on book aisle seats"
+# keeps "and" between its clauses. What makes the phrase ask nothing: a negated memory verb anywhere in the sentence
+# ("Please don't save my notes from now on"), an if or whether before it, and a verb that describes ("The project
+# is going forward").
+_NEG_MEMORY = re.compile(r"(?i)\b(?:don't|dont|do not|never|not|no need to)\s+(?:\w+\s+){0,2}?(?:remember|save|note|"
+                         r"keep|write|store|memori[sz]e)\b")
+_DESCRIBES_PHRASE = re.compile(r"(?i)\b(?:is|are|was|were|be|been|being|it's|keeps?|kept|isn't|aren't)\s+$")
+_IF_BEFORE = re.compile(r"(?i)\b(?:if|unless|whether|in case|whenever)\b")
 _STANDING_START = re.compile(r"(?i)^\W*(?:in (?:the )?future)\b,?")
 _REPORTS = re.compile(r"(?i)\b(?:said|says|told|tells|asked|asks|wrote|writes|announced|wants|wanted)\b(?: \w+){0,4}"
                       r"\W*$")
@@ -597,15 +606,21 @@ def ask_spans(sentence, op):
         if meant == op:
             spans.append((start, m.end()))
     if op == "remember":
+        if _NEG_MEMORY.search(s):
+            return spans  # "Don't remember this; going forward …" asks nothing to keep
         for m in list(_STANDING.finditer(s)) + list(_STANDING_START.finditer(s)):
-            lead = s[:m.start()]
+            span = m.span("lead") if m.re is _STANDING and m.group("lead") else \
+                m.span("tail") if m.re is _STANDING else m.span()
+            lead = s[:span[0]]
+            if _IF_BEFORE.search(lead) or (m.re is _STANDING and m.group("tail") and _DESCRIBES_PHRASE.search(lead)):
+                continue
             # the rule's own negator ("Don't use email from now on") is part of what to keep; only "not from now on"
             # turns the ask down
             if re.search(r"(?i)\b(?:not|never|no longer)\W*$", lead) or _CONDITIONAL.search(lead) or \
                     _REPORTS.search(lead) or \
                     re.search(r"(?i)\b(?:not sure|unsure|don't know|do not know|wonder(?:ing)?)\b", lead):
                 continue
-            spans.append(m.span())
+            spans.append(span)
         for m in _ADD.finditer(s):
             if not _NEG_BEFORE.search(s[:m.start()]) and not _DESCRIBES.search(s[:m.start()]):
                 spans.append(m.span())

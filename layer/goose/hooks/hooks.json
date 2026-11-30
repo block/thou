@@ -24,7 +24,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(?:developer__)?(?:shell|write|edit|tree|read_image)$|^computercontroller__",
+        "matcher": "^(?:developer__)?(?:shell|write|edit|tree|read_image)$|^computercontroller__|__",
         "hooks": [
           {
             "type": "command",

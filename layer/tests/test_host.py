@@ -1248,7 +1248,7 @@ class Tools(Mcp):
         self.assertEqual(tools["decide"]["inputSchema"]["required"], ["proposal", "decision", "target", "words"])
         self.write("policy.json", '{"state": "off"}')
         tools = self.tools()
-        self.assertEqual(sorted(tools), ["policy", "where"])
+        self.assertEqual(sorted(tools), ["allow", "policy", "stop", "where"])  # prototype: standing rules hold while off
         self.assertEqual(tools["policy"]["_meta"], {"anthropic/requiresUserInteraction": True})  # on is theirs
         shutil.rmtree(self.root)
         tools = self.tools()
@@ -1268,7 +1268,7 @@ class Tools(Mcp):
         self.assertEqual([m.get("id", m.get("method")) for m in out],
                          [9, 10, "notifications/tools/list_changed", 11])
         self.assertTrue(tool_answer(out[1])["ok"])
-        self.assertEqual(sorted(t["name"] for t in out[3]["result"]["tools"]), ["policy", "where"])
+        self.assertEqual(sorted(t["name"] for t in out[3]["result"]["tools"]), ["allow", "policy", "stop", "where"])
         self.assertEqual(json.loads(self.read("policy.json"))["state"], "off")
         self.assertEqual(self.read("me.md"), b"I like blue.\n")
 
@@ -1372,7 +1372,7 @@ class Unasked(Served):
         self.assertIn("there is no decide, edit or start here", text)
         self.assertIn("call remember or forget at once", text)
         self.write("policy.json", '{"state": "off"}')
-        self.assertEqual(sorted(self.tools()), ["where"])
+        self.assertEqual(sorted(self.tools()), ["allow", "stop", "where"])
         shutil.rmtree(self.root)
         self.assertEqual(sorted(self.tools()), ["where"])
         self.assertNotIn("call start", self.serve(init)[0]["result"]["instructions"])
@@ -2493,7 +2493,7 @@ class Hooks(StoreTest):
             self.assertEqual(out.stdout, "", name)
         with open(os.path.join(os.path.dirname(HOOKS), "hooks", "hooks.json")) as handle:
             matchers = [e.get("matcher") for e in json.load(handle)["hooks"]["PreToolUse"]]
-        self.assertIn("mcp__plugin_thou_thou__off", matchers)
+        self.assertTrue(any(m and re.fullmatch(m, "mcp__plugin_thou_thou__off") for m in matchers))
         goose = self.run_hook("pre-tool-use", json.dumps({"tool_name": "mcp__plugin_thou_thou__off"}),
                               client=("goose",))
         self.assertEqual((goose.returncode, goose.stdout), (0, ""))
@@ -2606,7 +2606,17 @@ class Hooks(StoreTest):
         self.assertEqual(fence["hooks"][0]["on_failure"], "block")
         for name in ("shell", "write", "edit", "tree", "read_image", "developer__shell", "computercontroller__pdf_tool"):
             self.assertTrue(re.search(fence["matcher"], name), name)
-        self.assertIsNone(re.search(fence["matcher"], "personal__send_message"))
+        # F1 prototype: every extension's tool runs the check, so a standing rule holds in goose too
+        self.assertTrue(re.search(fence["matcher"], "personal__send_message"))
+        from thou_host import standing
+        standing.add(self.root, "email", [], "Don't use email any more.")
+        out = self.run_hook("pre-tool-use", json.dumps({"tool_name": "personal__send_email", "tool_input": {}}),
+                            client=goose)
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("standing rule", out.stderr)
+        out = self.run_hook("pre-tool-use", json.dumps({"tool_name": "personal__list_files", "tool_input": {}}),
+                            client=goose)
+        self.assertEqual(out.returncode, 0)
 
     def test_codex_hooks(self):
         """Codex sends Claude Code's hook JSON: its shell as Bash, apply_patch with the patch as text, view_image."""
@@ -2643,10 +2653,14 @@ class Hooks(StoreTest):
         out = subprocess.run(["sh", "-c", fallback], capture_output=True, text=True, timeout=10)
         self.assertEqual(json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
         fence = hooks["PreToolUse"][0]["matcher"]
-        for name in ("Bash", "apply_patch", "view_image", "mcp__thou__forget", "mcp__thou__remember"):
+        for name in ("Bash", "apply_patch", "view_image", "mcp__thou__forget", "mcp__thou__remember",
+                     "mcp__personal__send"):  # F1 prototype: every MCP tool runs the check, for standing rules
             self.assertTrue(re.search(fence, name), name)
-        for name in ("mcp__personal__send", "mcp__thou__mount", "Bashful"):
-            self.assertIsNone(re.search(fence, name), name)
+        self.assertIsNone(re.search(fence, "Bashful"))
+        from thou_host import standing
+        standing.add(self.root, "email", [], "Don't use email any more.")
+        self.assertEqual(self.decision("mcp__personal__send_email"), "deny")
+        self.assertEqual(self.decision("mcp__thou__allow"), "allow")  # thou's own tools are never blocked
 
     def test_two_sessions_in_one_client(self):
         """Codex runs its memory writer as a second session in the same process: each session keeps its own

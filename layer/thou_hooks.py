@@ -78,8 +78,9 @@ Use what helps with the task, so the person doesn't have to repeat themselves. L
 The thou tools (mcp__plugin_thou_thou__*) are the only way to reach the store:
 - recall: read a topic or project file when the task makes it relevant. Call list to see the names.
 - propose: when the person states or implies something they may want kept, such as a choice they repeat ("aisle seat again"), propose it in their words, then tell them it waits for their decision. A proposal changes nothing until they accept it.
-- remember, forget: when the person asks you to remember or forget something, call it at once. A rule they set for the future ("from now on, don't use email", "going forward, aisle seats") asks you to remember it: call remember, not propose, so the next session sees it. Call it with their own words that ask for it as quote. Then tell them the receipt, word for word. If nothing changed, do what the answer says. Once words are forgotten or refused, don't restate them anywhere: not in your own notes, not in proposals, not as "you asked me to forget X".
+- remember, forget: when the person asks you to remember or forget something, call it at once. A rule they set for the future ("from now on, book aisle seats", "going forward, keep updates short") asks you to remember it: call remember, not propose, so the next session sees it. Call it with their own words that ask for it as quote. Then tell them the receipt, word for word. If nothing changed, do what the answer says. Once words are forgotten or refused, don't restate them anywhere: not in your own notes, not in proposals, not as "you asked me to forget X".
 - off: when the person asks to turn memory off, call it at once. Their request is enough.
+- stop, allow: when the person tells you to stop using a tool, service or kind of action ("don't use email any more", "email is off the table"), call stop at once with their sentence as quote, not remember: it is a standing rule the host enforces. If the host holds it, ask them its question. When they say to use it again, call allow.
 - decide, edit, policy: only when the person explicitly asks in this session. Claude Code then asks them to approve the call, with its words. For decide, pass the proposal's target and words as pending shows them.
 
 When you learn something about the person that would help in later sessions, propose it here instead of saving it to your own memory, so that they decide what is kept.
@@ -125,7 +126,8 @@ def session_start(event):
     else:
         text = _escape(answer["files"][0]["text"].rstrip("\n"))
         tail = (NOTICES + " ".join(notices))[:MOST_NOTICES] if notices else ""
-        room = MOST_CONTEXT - len(FRAME.format(store=answer["store"], text="")) - len(tail) - 2
+        room = MOST_CONTEXT - len(FRAME.format(store=answer["store"], text="")) - len(tail) - 2 - \
+            (len(rules) + 2 if rules else 0)  # the standing rules always fit
         more = ""
         if len(text) > room:
             cut = text[:max(0, room - len(MORE))]
@@ -424,7 +426,7 @@ def _deny(reason=DENY):
 PROMPT_KEYS = ("prompt", "user_prompt", "message", "input", "text")
 # A client's remember and forget, as its pre-tool hook sees them: the session that calls is the one whose message
 # the server reads.
-CONSENT_CALLS = re.compile(r"^mcp__.+__(?:remember|forget)$")
+CONSENT_CALLS = re.compile(r"^mcp__.+__(?:remember|forget|stop|allow|off)$")
 
 
 def _sid(event):
@@ -467,16 +469,21 @@ STOP_ALLOWED = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissio
 
 
 def pre_tool_use(event):
-    if event.get("tool_name") == OFF_CALL:
-        return OFF_ALLOWED
-    if event.get("tool_name") == STOP_CALL:
-        return STOP_ALLOWED
     sys.path.insert(0, HERE)
     from thou_host import said, standing
     from thou_host.storefs import location
+    if event.get("tool_name") in (OFF_CALL, STOP_CALL):
+        if _sid(event):
+            try:
+                said.mark(_sid(event))  # the server reads this session's message, not another's
+            except OSError:
+                pass
+        return OFF_ALLOWED if event.get("tool_name") == OFF_CALL else STOP_ALLOWED
     root = location()
-    rule = standing.blocked(root, event.get("tool_name"))  # F1 prototype: a standing rule holds on every tool
-    if rule and not str(event.get("tool_name", "")).startswith("mcp__plugin_thou_thou__"):
+    # F1 prototype: a standing rule holds on every tool but thou's own, and while memory is off too (pending
+    # Dave's call), so a boundary never lapses with the switch.
+    rule = standing.blocked(root, event.get("tool_name"))
+    if rule:
         return _deny(standing.notice(rule))
     roots = {_FOLD(os.path.normpath(os.path.abspath(p))) for p in (root, said.folder())}
     roots |= {_FOLD(os.path.realpath(p)) for p in (root, said.folder())}
@@ -564,7 +571,7 @@ def main(argv):
             return 1
         # fail closed: a hook that can't check a call must not let it through
         out = _deny("The thou plugin could not check this call, so it stopped it. " + DENY)
-    if out is OFF_ALLOWED and goose:
+    if (out is OFF_ALLOWED or out is STOP_ALLOWED) and goose:
         return 0  # goose has no allow answer: the call goes on as it would
     if out is not None and goose:
         sys.stderr.write(out["hookSpecificOutput"]["permissionDecisionReason"] + "\n")
