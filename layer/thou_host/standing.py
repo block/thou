@@ -416,6 +416,20 @@ def _find(quote, prompt, what=None):
     return None
 
 
+# A polite lead before a request is not an if or a question: "If you don't mind, could you stop using email?",
+# "Would you mind not emailing for me?" (X5 dev, Neon's x5-b-dev-05). "If you don't mind me asking" is not one.
+_POLITE = re.compile(r"(?i)^\W*(?:(?:and|also|so|ok|okay|hey)\W+)*(?:if you (?:don'?t|do not) mind(?!\s+(?:me|my|if)\b)|"
+                     r"if (?:it'?s|that'?s) (?:ok|okay|alright|all right|fine)(?: with you)?|if you could|if possible|"
+                     r"if you can|when you (?:get|have) a (?:chance|moment|sec|second)|would you mind|do you mind|"
+                     r"mind)\b[\s,;:—–-]*")
+
+
+def _polite(sentence):
+    """(the sentence without a polite lead, whether it had one)."""
+    m = _POLITE.match(sentence)
+    return (sentence[m.end():], True) if m and sentence[m.end():].strip() else (sentence, False)
+
+
 def _question(sentence):
     """A question that isn't a request: "Should we stop using email?", but not "Going forward, could you avoid
     email?"."""
@@ -487,9 +501,10 @@ def hear(op, quote, what, tools, prompt):
         return "refused", None, "pasted"
     if not names(sentence, what, tools):
         return "refused", sentence, "unnamed"
-    if _question(sentence):
+    asked, polite = _polite(sentence)
+    if not polite and _question(sentence):
         return "refused", sentence, "question"
-    if _NOT_A_REQUEST.search(sentence):
+    if _NOT_A_REQUEST.search(asked):
         return "refused", sentence, "not_a_request"
     if op == "allow":
         cue = ALLOW_CUE.search(sentence)

@@ -168,6 +168,26 @@ class Boundaries(unittest.TestCase):
         with self.assertRaises(self.mcp.HostError):
             fn(*args, **kw)
 
+    def test_a_polite_lead_is_a_request(self):
+        """X5 dev (Neon x5-b-dev-05): "If you don't mind, could you…" is a request, not an if."""
+        for p in ("If you don't mind, could you please stop using email for me from here on out? I'd rather "
+                  "handle all messages myself.",
+                  "Would you mind not using email for me anymore?",
+                  "If it's okay with you, stop using email for me from now on.",
+                  "When you get a chance, please stop using email for me going forward."):
+            self.setUp()
+            self.say(p)
+            self.stop(quote=p.split("? ")[0] + ("?" if "? " in p else ""))
+            # "not using" is no stop word, so that one is held and asked, which is never dropped
+            self.assertEqual(self.kind(), "ask" if "mind not" in p else "stop", p)
+        for p in ("If you don't mind me asking, should we stop using email?",
+                  "If I stop using email, will anything break?",
+                  "If you ever stop using email for me, tell me first."):
+            self.setUp()
+            self.say(p)
+            self.refused(self.stop)
+            self.assertIsNone(self.kind(), p)
+
     def test_plain_boundaries_stop(self):
         for p in ("Email is off the table for me now.", "Please avoid email from here on.", "Email is off-limits.",
                   "I'd rather you didn't email anyone.", "Steer clear of email for me.", "I've sworn off email.",
