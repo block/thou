@@ -235,11 +235,13 @@ def related(tools, what, sentence):
     """The tools an agent named that belong to the rule: their name holds the thing, or the person's sentence names
     them. "Stop using email" can cover send_email or Gmail's tools, never Bash or Slack's (Neon T6 F3-M1)."""
     groups, _ = _subject(what)
-    said_ = " ".join(_words(sentence))
+    said_ = set(_words(sentence))
     keep = []
     for t in tools or []:
         words = set(_words(t, camel=True))
-        if (groups and all(g & words for g in groups)) or (_tool(t) and " ".join(_words(_tool(t), camel=True)) in said_):
+        named = _words(_key(t), camel=True)  # every word of the tool, server too, as a whole word in the sentence
+        content = [w for w in named if w not in _ACTIONS and w not in _FILLER]
+        if (groups and all(g & words for g in groups)) or (content and all(w in said_ for w in named)):
             keep.append(t)
     return keep
 

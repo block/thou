@@ -307,6 +307,9 @@ class Boundaries(unittest.TestCase):
         for name in ("Bash", "Read", "mcp__slack__send"):
             self.assertIsNone(standing.blocked(self.host.root, name), name)
         self.assertIsNotNone(standing.blocked(self.host.root, "mcp__gmail__send_message"))
+        self.assertEqual(standing.related(["mcp__slack__send"], "email", "Don't send email anymore."), [])
+        self.assertEqual(standing.related(["Read", "mcp__notes__read"], "email", "Stop reading my email."), [])
+        self.assertEqual(standing.related(["Bash"], "shell", "Don't use Bash for this repo."), ["Bash"])
         self.setUp()
         self.say("Don't email external clients.")
         self.stop()
