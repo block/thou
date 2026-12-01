@@ -526,7 +526,7 @@ def _allow(host, args, heard):
             raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
         if not rule:
             raise HostError("absent", "There is no standing rule for %s." % what)
-        # A held rule too: one sentence alone never clears what blocks a tool (Neon T6 F3-m1).
+        # A held rule too: one sentence alone never clears what blocks a tool.
         asked = standing.LIFT + "%s:%s" % mark if mark and mark[0] else None
         standing.add(host.root, rule["what"], rule["tools"], rule["words"], rule["kind"], asked=asked,
                      who=_who(host), since=rule["since"])

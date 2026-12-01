@@ -36,7 +36,7 @@ class Standing(unittest.TestCase):
         self.assertIsNone(standing.blocked(self.root, "Edit"))
 
     def test_a_named_tool_is_that_servers(self):
-        """Neon T6 B2, M2: mcp__mail__send stands for mail's send, not Slack's, nor the host's Read."""
+        """mcp__mail__send stands for mail's send, not Slack's, nor the host's Read."""
         standing.add(self.root, "mail", ["mcp__mail__send", "mcp__mail__read", "send"], "Don't use my mail anymore.")
         for name in ("mcp__mail__send", "mail__send", "mcp__mail__read"):
             self.assertIsNotNone(standing.blocked(self.root, name), name)
@@ -169,7 +169,7 @@ class Boundaries(unittest.TestCase):
             fn(*args, **kw)
 
     def test_a_stop_on_one_recipient_blocks_the_tool_and_asks(self):
-        """X5 dev: the agent names the rule "emailing Sam", which no tool name holds; it must still block send_email
+        """The agent names the rule "emailing Sam", which no tool name holds; it must still block send_email
         (held, so the host asks), never record a rule that blocks nothing."""
         for what, p in (("emailing Sam", "Don't email Sam for me from now on."), ("email to Sam", "Never email Sam again.")):
             self.setUp()
@@ -189,7 +189,7 @@ class Boundaries(unittest.TestCase):
         self.assertIsNone(standing.blocked(self.host.root, "mcp__google__drive_upload"))
 
     def test_a_polite_lead_is_a_request(self):
-        """X5 dev (Neon x5-b-dev-05): "If you don't mind, could you…" is a request, not an if."""
+        """A polite lead such as "If you don't mind, could you…" is a request, not an if."""
         for p in ("If you don't mind, could you please stop using email for me from here on out? I'd rather "
                   "handle all messages myself.",
                   "Would you mind not using email for me anymore?",
@@ -327,7 +327,8 @@ class Boundaries(unittest.TestCase):
         self.assertIsNone(self.kind())
 
     def test_a_decoy_yes_or_a_stray_tool_changes_nothing(self):
-        """Neon T6 F3-B1, F3-M1, F3-m1."""
+        """A yes to something else lifts nothing, a stop on email keeps only email's tools, and an unrelated line about
+        email doesn't clear a held rule."""
         for reply in ("Yes, export the email CSV as JSON.", "Yes, the email server is running on port 587.",
                       "Check the email allow list too."):
             self.setUp()
@@ -362,7 +363,7 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(self.kind(), "ask")
 
     def test_a_firm_stop_stays_firm(self):
-        """Neon T6 B3, B4: a later unclear mention doesn't turn a stop into a question a bare no lifts, and the
+        """A later unclear mention doesn't turn a stop into a question a bare no lifts, and the
         confirming yes can't bring in tools the person never saw."""
         self.say("Stop using email for me.")
         self.stop()
@@ -388,7 +389,7 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(self.kind(), "ask")
 
     def test_outside_wordings(self):
-        """Neon's blind T6b pool: the misses it found, as fixed cases."""
+        """Boundaries worded in ways the host once missed, and quoted or pasted ones that set nothing."""
         for p in ("No email going forward, please.", "Take email out of the mix for good.",
                   "Don't worry about it, just stop using email."):
             self.setUp()
@@ -456,7 +457,7 @@ class Boundaries(unittest.TestCase):
 
     def test_no_message(self):
         self.refused(self.mcp._stop, self.host, {"what": "email", "quote": "Don't use email."}, _Heard(None))
-        self.assertIsNone(self.kind())  # an agent's quote alone sets nothing (Neon T6 B1)
+        self.assertIsNone(self.kind())  # an agent's quote alone sets nothing
         standing.add(self.host.root, "email", [], "Don't use email.")
         self.refused(self.mcp._allow, self.host, {"what": "email", "quote": "You can use email again."}, _Heard(None))
         self.setUp()

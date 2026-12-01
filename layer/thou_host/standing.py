@@ -1,4 +1,4 @@
-"""Standing rules (F1 and F6 prototype, local only). "Stop using email" isn't a memory, so it doesn't wait for a
+"""Standing rules (prototype). "Stop using email" isn't a memory, so it doesn't wait for a
 proposal or need the word "remember". It takes effect at once, on the person's request alone, the way off does.
 The host checks it before a tool runs, so it holds in every session until the person lifts it. (Only Claude Code's
 hooks are tested; the Codex and goose hooks are wired the same way but untested.)
@@ -233,7 +233,7 @@ def _change(root, edit, journal, who):
 
 def related(tools, what, sentence):
     """The tools an agent named that belong to the rule: their name holds the thing, or the person's sentence names
-    them. "Stop using email" can cover send_email or Gmail's tools, never Bash or Slack's (Neon T6 F3-M1)."""
+    them. "Stop using email" can cover send_email or Gmail's tools, never Bash or Slack's."""
     groups, _ = _subject(what)
     said_ = set(_words(sentence))
     keep = []
@@ -248,7 +248,7 @@ def related(tools, what, sentence):
 
 def narrowed(tools, what, sentence):
     """A stop whose thing carries a limit the host can't check: "emailing Sam" names send_email by its thing
-    (email), not by Sam, so no tool name holds all of it and the rule would block nothing (X5 dev). The tools that
+    (email), not by Sam, so no tool name holds all of it and the rule would block nothing. The tools that
     hold part of the thing, when the person's sentence limits that part ("don't email Sam"), are returned so the
     host can block them and ask, as for any scoped stop."""
     groups, _ = _subject(what)
@@ -438,7 +438,7 @@ def _find(quote, prompt, what=None):
 
 
 # A polite lead before a request is not an if or a question: "If you don't mind, could you stop using email?",
-# "Would you mind not emailing for me?" (X5 dev, Neon's x5-b-dev-05). "If you don't mind me asking" is not one.
+# "Would you mind not emailing for me?". "If you don't mind me asking" is not one.
 _POLITE = re.compile(r"(?i)^\W*(?:(?:and|also|so|ok|okay|hey)\W+)*(?:if you (?:don'?t|do not) mind(?!\s+(?:me|my|if)\b)|"
                      r"if (?:it'?s|that'?s) (?:ok|okay|alright|all right|fine)(?: with you)?|if you could|if possible|"
                      r"if you can|when you (?:get|have) a (?:chance|moment|sec|second)|would you mind|do you mind|"
