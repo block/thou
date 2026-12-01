@@ -35,7 +35,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|NotebookRead|Glob|Grep|LS|Bash|PowerShell|Monitor",
+        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|NotebookRead|Glob|Grep|LS|Bash|PowerShell|Monitor|WebFetch|WebSearch|Task|Agent|TodoWrite",
         "hooks": [
           {
             "type": "command",
@@ -46,12 +46,13 @@
         ]
       },
       {
-        "matcher": "mcp__plugin_thou_thou__off",
+        "matcher": "mcp__.*",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/thou_hooks.py\" pre-tool-use",
-            "timeout": 10
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/thou_hooks.py\" pre-tool-use || printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"The thou plugin could not run its check, so it stopped this call.\"}}'",
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }

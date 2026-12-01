@@ -1248,7 +1248,7 @@ class Tools(Mcp):
         self.assertEqual(tools["decide"]["inputSchema"]["required"], ["proposal", "decision", "target", "words"])
         self.write("policy.json", '{"state": "off"}')
         tools = self.tools()
-        self.assertEqual(sorted(tools), ["policy", "where"])
+        self.assertEqual(sorted(tools), ["policy", "where"])  # rules hold while off, but change only with memory on
         self.assertEqual(tools["policy"]["_meta"], {"anthropic/requiresUserInteraction": True})  # on is theirs
         shutil.rmtree(self.root)
         tools = self.tools()
@@ -2120,7 +2120,11 @@ class Said(unittest.TestCase):
                              ("Put it in my memory: I take the 8:10 train.", "remember"),
                              ("Keep that in mind for the future.", "remember"),
                              ("I never take calls on Fridays, keep that in mind.", "remember"),
-                             ("Bear this in mind.", "remember")]:
+                             ("Bear this in mind.", "remember"),
+                             ("From now on, don't use email for anything.", "remember"),
+                             ("Don't use email from now on.", "remember"), ("Don't, from now on, email Sam.", "remember"),
+                             ("Going forward, book aisle seats.", "remember"), ("In future, no meetings before 10.", "remember"),
+                             ("I'm done with email from now on.", "remember")]:
             self.assertTrue(asks(sentence, op), sentence)
         for sentence, op in [("Did you forget that I'm allergic to shellfish?", "forget"),
                              ("Please don't ever forget that I'm allergic.", "forget"),
@@ -2142,8 +2146,23 @@ class Said(unittest.TestCase):
                              ("I don't think I'd remember my old address.", "forget"),
                              ("Don't think I'd remember my old address.", "forget"),
                              ("Can't remember my old address.", "forget"), ("Didn't forget my keys.", "remember"),
-                             ("We never add it to my memory.", "remember")]:
+                             ("We never add it to my memory.", "remember"),
+                             ("The project is going forward next week.", "remember"),
+                             ("My boss said from now on we use Slack.", "remember"),
+                             ("If from now on I ask, check first.", "remember"), ("Not from now on.", "remember"),
+                             ("I'm not sure that from now on works.", "remember"),
+                             ("Did that change from now on?", "remember"),
+                             ("From now on, don't use email for anything.", "forget")]:
             self.assertFalse(asks(sentence, op), sentence)
+
+    def test_a_rule_for_the_future_is_remembered(self):
+        check = self.said.check
+        rule = "From now on, don't use email for anything."
+        self.assertTrue(check("remember", rule, "Don't use email for anything.", rule).ok)
+        self.assertFalse(check("remember", rule, "Use email for anything.", rule).ok)  # the "don't" is theirs
+        self.assertFalse(check("remember", rule, "Don't use email or Slack.", rule).ok)  # "Slack" isn't
+        reported = "My boss said from now on we use Slack."
+        self.assertFalse(check("remember", reported, "We use Slack.", reported).ok)
 
     def test_negators_carry_meaning(self):
         words = self.said.words
@@ -2474,7 +2493,7 @@ class Hooks(StoreTest):
             self.assertEqual(out.stdout, "", name)
         with open(os.path.join(os.path.dirname(HOOKS), "hooks", "hooks.json")) as handle:
             matchers = [e.get("matcher") for e in json.load(handle)["hooks"]["PreToolUse"]]
-        self.assertIn("mcp__plugin_thou_thou__off", matchers)
+        self.assertTrue(any(m and re.fullmatch(m, "mcp__plugin_thou_thou__off") for m in matchers))
         goose = self.run_hook("pre-tool-use", json.dumps({"tool_name": "mcp__plugin_thou_thou__off"}),
                               client=("goose",))
         self.assertEqual((goose.returncode, goose.stdout), (0, ""))
@@ -2587,7 +2606,17 @@ class Hooks(StoreTest):
         self.assertEqual(fence["hooks"][0]["on_failure"], "block")
         for name in ("shell", "write", "edit", "tree", "read_image", "developer__shell", "computercontroller__pdf_tool"):
             self.assertTrue(re.search(fence["matcher"], name), name)
-        self.assertIsNone(re.search(fence["matcher"], "personal__send_message"))
+        # F1 prototype: every extension's tool runs the check, so a standing rule holds in goose too
+        self.assertTrue(re.search(fence["matcher"], "personal__send_message"))
+        from thou_host import standing
+        standing.add(self.root, "email", [], "Don't use email any more.")
+        out = self.run_hook("pre-tool-use", json.dumps({"tool_name": "personal__send_email", "tool_input": {}}),
+                            client=goose)
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("standing rule", out.stderr)
+        out = self.run_hook("pre-tool-use", json.dumps({"tool_name": "personal__list_files", "tool_input": {}}),
+                            client=goose)
+        self.assertEqual(out.returncode, 0)
 
     def test_codex_hooks(self):
         """Codex sends Claude Code's hook JSON: its shell as Bash, apply_patch with the patch as text, view_image."""
@@ -2624,10 +2653,14 @@ class Hooks(StoreTest):
         out = subprocess.run(["sh", "-c", fallback], capture_output=True, text=True, timeout=10)
         self.assertEqual(json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
         fence = hooks["PreToolUse"][0]["matcher"]
-        for name in ("Bash", "apply_patch", "view_image", "mcp__thou__forget", "mcp__thou__remember"):
+        for name in ("Bash", "apply_patch", "view_image", "mcp__thou__forget", "mcp__thou__remember",
+                     "mcp__personal__send"):  # F1 prototype: every MCP tool runs the check, for standing rules
             self.assertTrue(re.search(fence, name), name)
-        for name in ("mcp__personal__send", "mcp__thou__mount", "Bashful"):
-            self.assertIsNone(re.search(fence, name), name)
+        self.assertIsNone(re.search(fence, "Bashful"))
+        from thou_host import standing
+        standing.add(self.root, "email", [], "Don't use email any more.")
+        self.assertEqual(self.decision("mcp__personal__send_email"), "deny")
+        self.assertEqual(self.decision("mcp__thou__allow"), "allow")  # thou's own tools are never blocked
 
     def test_two_sessions_in_one_client(self):
         """Codex runs its memory writer as a second session in the same process: each session keeps its own
