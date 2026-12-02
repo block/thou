@@ -16,6 +16,7 @@ A harness that can read and write files and keep a standing instruction can serv
   journal.md     one line per durable change: when, what, which host, whose authority
   policy.json    the off switch: on if "state" is exactly "on", or if missing and never set; otherwise off
   forgotten.json optional: salted hashes that keep forgotten words out of proposals, never the words
+  rules.md       optional: standing rules the person set, such as "stop using email", enforced even with memory off
 ```
 
 The store is at `$ME_HOME` if that is set, and at `~/.me/` otherwise. Memory starts when `me.md` exists. A store with only `me.md` is valid.
@@ -130,7 +131,7 @@ A harness that uses this block is an *instructed host*: it follows the protocol 
 
 The block has two parts:
 
-- **The read-only form** is the first paragraph, MOUNT, RECALL, and the last paragraph. A harness that uses it can claim the Reader level, by instruction, only if it meets every Reader requirement and passes the Reader tests ([HOST.md H0.1 and H0.3](./HOST.md#conformance-levels)). This part of the block does not state all of them, for example ignoring hidden files ([STORE.md S2.2](./STORE.md#2-layout)), so the harness must add them.
+- **The read-only form** is the first paragraph, MOUNT, RECALL, and the last paragraph. A harness that uses it can claim the Reader level, by instruction, only if it meets every Reader requirement and passes the Reader tests ([HOST.md H0.1 and H0.3](./HOST.md#conformance-levels)). This part of the block does not state all of them, so the harness must add them. Two examples: ignoring hidden files ([STORE.md S2.2](./STORE.md#2-layout)), and enforcing the person's standing rules in `rules.md`, which a host still reads while memory is off or `me.md` is missing ([HOST.md §8](./HOST.md#8-standing-rules)).
 - **The full block** adds PROPOSE and DECIDE. It lets a harness serve the whole loop before it conforms natively. A harness that uses the full block claims no conformance level, because the block leaves out rules that a model cannot follow reliably from instructions alone:
 
 - the store lock and safe writes when two hosts share the store ([STORE.md §8](./STORE.md#8-writing-safely));

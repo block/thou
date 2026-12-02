@@ -9,7 +9,7 @@ Each requirement has an identifier, for example **S2.1**, and the lowest [confor
 ## 1. Location and presence
 
 - **S1.1** (Reader) The store is the directory in the `ME_HOME` environment variable if it is set, and `~/.me/` otherwise. On Windows, `~` is `%USERPROFILE%`.
-- **S1.2** (Reader) The store is *present* when `me.md` exists in it and is not a symbolic link ([S2.4](#2-layout)). Without `me.md`, a host behaves as if the store does not exist. Memory starts when the person creates their file.
+- **S1.2** (Reader) The store is *present* when `me.md` exists in it and is not a symbolic link ([S2.4](#2-layout)). Without `me.md`, a host behaves as if the store does not exist, except that it still enforces `rules.md` ([S11.2](#11-rulesmd)). Memory starts when the person creates their file.
 - **S1.3** (Reader) A host MUST NOT create the store or `me.md` except at the person's request.
 - **S1.4** (Reader) A store that contains only `me.md` is valid. This is *document mode*.
 
@@ -25,6 +25,7 @@ Each requirement has an identifier, for example **S2.1**, and the lowest [confor
   journal.md     one line per durable change
   policy.json    the on/off switch and the spec version
   forgotten.json hashes that keep forgotten words out of proposals (optional, §10)
+  rules.md       standing rules the person set: enforced even with memory off (optional, §11)
 ```
 
 - **S2.1** (Reader) Entry names in `topics/` and `projects/` match `[a-z0-9][a-z0-9._-]*\.md`, with at most 64 characters before `.md`. Names in `proposals/` follow [S6.1](#file-name). A file in `proposals/` whose name ends in `.md` but breaks S6.1 is an invalid proposal ([S6.14](#status)). A host MUST ignore other names: it does not read them and does not reject the store. A host SHOULD tell the person when it ignores a file because of its name, for example `Travel.md`.
@@ -67,7 +68,7 @@ The file exists only after the person adds a first watch.
 - **S5.3** (Reader) A host MUST ignore members it does not know. An unknown member MUST NOT turn memory off.
 - **S5.4** (Proposer) `spec` is optional. It names the version of this format that the store follows, as a string `MAJOR.MINOR` made of digits, for example `"0.1"`. A missing `spec` means `0.1`. Any other value is a version no host supports. Before version 1.0, each minor version is a different format, so a v0.1 host supports only `"0.1"`. If `spec` names a version that the host does not support, the host MUST NOT write to the store, except to turn memory off ([S5.6](#5-policyjson)). It MUST tell the person why. It MAY still read.
 - **S5.5** (Steward) A host that creates `policy.json` SHOULD write `spec`.
-- **S5.6** (Steward) The person can change the switch at any time, including while memory is off. At the person's request, a host MUST write `policy.json` and append the journal entry for that change, even when memory is off. While memory is off, it reads and writes nothing else in the store, except the store lock ([S8.2](#8-writing-safely)) and `journal.md`, to decide S5.1 and to append that entry. When it writes `policy.json`, it changes only `state` and keeps every other member and its value. It MAY change the file's spacing and member order. This is an exception to [S2.6](#2-layout). If the file is not a valid JSON object, the host replaces it.
+- **S5.6** (Steward) The person can change the switch at any time, including while memory is off. At the person's request, a host MUST write `policy.json` and append the journal entry for that change, even when memory is off. While memory is off, it reads and writes nothing else in the store, except the store lock ([S8.2](#8-writing-safely)) and `journal.md`, to decide S5.1 and to append that entry, and `rules.md`, which it reads to enforce ([S11.7](#11-rulesmd)). When it writes `policy.json`, it changes only `state` and keeps every other member and its value. It MAY change the file's spacing and member order. This is an exception to [S2.6](#2-layout). If the file is not a valid JSON object, the host replaces it.
 
 `policy.json` is a request that cooperative hosts honor. It is not access control. See [HOST.md §6](./HOST.md#6-security-posture).
 
@@ -157,14 +158,14 @@ Optional keys: `decided-at` (the time the status left `pending`, in the same for
   | Field | Value |
   |---|---|
   | `<time>` | RFC 3339 UTC with `Z` and whole seconds |
-  | `<path>` | the store-relative path of the changed file (`me.md`, `watches.md`, `policy.json`, or a topic, project, or proposal file), or `-` for a change to the whole store |
+  | `<path>` | the store-relative path of the changed file (`me.md`, `watches.md`, `rules.md`, `policy.json`, or a topic, project, or proposal file), or `-` for a change to the whole store |
   | `<change>` | a short description of the change, never the content: "added a watch", not the watch |
   | `<host>` | the host name, with a version if known, then ` (<agent>)` if the agent's name is known, for example `examplehost 1.0 (trip-helper)` |
   | `<authority>` | `person direct`, `accepted proposal <id>`, or `external edit` |
 
 - **S7.2** (Steward) `<change>` and `<host>` MUST NOT contain `|` or a line break.
 - **S7.3** (Steward) A host MUST journal:
-  - every creation, change, or removal of `me.md`, `watches.md`, or a topic or project file;
+  - every creation, change, or removal of `me.md`, `watches.md`, `rules.md`, or a topic or project file;
   - every creation or change of `policy.json`;
   - every decision on a proposal. The path is the proposal file, the change is `accepted` or `refused`, and the authority is `person direct`.
 
@@ -230,6 +231,48 @@ After a forget, a stale proposal, a nightly rewrite or another agent can put the
 - **S10.7** (Reader) The hashes don't make the words secret. Anyone who can read the file and guess a word can test the guess. The salt only stops a list of hashes made for one store from working on another.
 - **S10.8** (Steward) A host that keeps forgotten words out of proposals SHOULD also take them out of the pending proposals when it forgets, so that accepting a proposal made before the forget doesn't bring them back. It checks each line of each pending proposal as in S10.4, and takes out the lines that hold a forgotten sentence, keeping the front matter ([S6.15](#status)). It deletes a proposal with no line left ([S6.10](#status)), rather than refuse it, since a refused proposal would keep the words. It journals each change as part of the forget.
 
+## 11. `rules.md`
+
+A standing rule is a boundary the person set in their own words: "Stop using email for me." It isn't a memory of the person. It takes authority away from agents, so it takes effect at once, on the person's request alone, the way turning memory off does ([HOST.md H5.5](./HOST.md#5-revocation)). [HOST.md §8](./HOST.md#8-standing-rules) says when a host sets, holds, enforces and lifts one.
+
+```text
+# Standing rules
+
+Each line stops agents using something until you lift it. Delete a line to lift it.
+
+- stop: email | tools: send_email | since 2026-11-22T20:30:00Z | "Stop using email for me."
+- ask: email | tools: | since 2026-11-30T12:00:00Z | asked 9c1e:4 | "Email has been a lot for me lately."
+```
+
+- **S11.1** (Reader) Each rule is one line, with fields separated by ` | `:
+
+  ```text
+  - <kind>: <what> | tools: <tools> | since <time>[ | asked <mark>] | "<words>"
+  ```
+
+  | Field | Value |
+  |---|---|
+  | `<kind>` | `stop`, a firm rule, or `ask`, a boundary the host holds until the person answers ([HOST.md H8.5](./HOST.md#8-standing-rules)) |
+  | `<what>` | the thing the rule is about, in a word or a few, lowercase, such as `email` or `send email` |
+  | `<tools>` | the tool names the rule also covers, separated by commas. A host writes `, ` between them. It can be empty |
+  | `<time>` | when the rule was set, RFC 3339 UTC with `Z` and whole seconds |
+  | `<mark>` | optional, with no spaces or `\|`. It marks the person's message after which the host asked them about this rule, so the host can tell which message is the very next one. A mark that starts with `lift@` is for a question about lifting the rule ([HOST.md H8.6](./HOST.md#8-standing-rules)). Any other mark is for a question about whether they meant an `ask` rule (H8.5). The rest of the mark is the host's own, and another host treats it as opaque |
+  | `<words>` | the person's own sentence, on one line, with `"` written as `'`, and at most 300 characters (Unicode code points) |
+
+  A line starts at its first character and ends at LF ([S2.3](#2-layout)). A CR right before the LF isn't part of the line, and no other character, such as U+2028, ends a line. Spaces and tabs may vary around ` | `, after `:`, and after `since` and `asked`. As a regular expression, where `.` is any character but LF, a rule line matches all of:
+
+  ```text
+  - (stop|ask):[ \t]*([^|]*?)[ \t]*\|[ \t]*tools:[ \t]*([^|]*?)[ \t]*\|[ \t]*since[ \t]+([^ \t|]+)(?:[ \t]*\|[ \t]*asked[ \t]+([^ \t|]+))?[ \t]*\|[ \t]*"(.*)"[ \t]*
+  ```
+
+  A line that starts with `- ` and doesn't match is malformed. Other lines, such as the heading, blank lines, notes and a line that starts with a space, are allowed, and a host ignores them. A host writes each value in the form above. It applies a line that matches even when a value is out of form, such as an uppercase `<what>`, which it reads in lowercase, or a `<time>` that isn't RFC 3339. A line with an empty `<what>` covers only the tools it names. [thou-lint](./tools/README.md) warns on a malformed line and on each value out of form.
+- **S11.2** (Reader) `rules.md` is optional. With no file, there are no rules. A host reads `rules.md` even when the store has no `me.md` ([S1.2](#1-location-and-presence)), only to enforce it, as while memory is off (S11.7): deleting `me.md` never lifts a boundary. A `rules.md` that is a symbolic link, isn't a regular file, or isn't UTF-8 holds no rules ([S2.3](#2-layout), [S2.4](#2-layout)). A host SHOULD tell the person, because they may think its rules hold.
+- **S11.3** (Reader) A `stop` line and an `ask` line both block what they cover ([HOST.md H8.2](./HOST.md#8-standing-rules)). A host MUST apply every line that matches S11.1, including two lines on the same `<what>`, for example after a hand edit.
+- **S11.4** (Reader) The person can edit the file by hand. Deleting a line lifts its rule. A host MUST keep lines it can't parse ([S2.6](#2-layout)). It SHOULD tell the person about a malformed line that starts with `- stop:` or `- ask:`, by its line number, because they may think it still holds.
+- **S11.5** (Proposer) A proposal MUST NOT target `rules.md`. A host adds or changes a line only on the person's own words ([HOST.md H8.4](./HOST.md#8-standing-rules)).
+- **S11.6** (Steward) A host MUST change `rules.md` with the store lock held, in the steps of [S8.4](#8-writing-safely), and MUST journal each change with the authority `person direct` ([S7.3](#7-journal)). The change says what the rule is about and MUST NOT copy the person's words: "added a standing rule on email", not the sentence. When it sets a rule, a host MUST replace any line on the same `<what>`, so it writes at most one line for each. It MAY leave out of `<tools>` a name too general to stand for one tool, such as `send`. It keeps every other line byte for byte, with its own line ending ([S2.6](#2-layout)). A new line ends in CRLF if the file has any CRLF, and in LF otherwise. If the last line has no line break, the host adds one before the new line.
+- **S11.7** (Reader) While memory is off, a host MUST still read `rules.md` to enforce it ([HOST.md H8.2](./HOST.md#8-standing-rules)), and for nothing else. This is an exception to [HOST.md H1.5](./HOST.md#1-mounting), and [S5.6](#5-policyjson) allows it. Turning memory off MUST NOT lift a boundary. While memory is off, a host MUST NOT give the agent the rules at session start (H8.1). When it blocks a call, it tells the agent the rule that blocked it, as H8.2 asks. It MUST NOT change the file: the person changes it by hand, or turns memory on first.
+
 ## What this version does not define
 
 - changing or removing text through a proposal (only additions);
@@ -237,6 +280,7 @@ After a forget, a stale proposal, a nightly rewrite or another agent can put the
 - scope labels inside files (use a separate `ME_HOME` for each scope, such as a work store and a personal store);
 - synchronization between devices;
 - encrypted ("sealed") files;
-- signed decisions.
+- signed decisions;
+- rules that end by themselves ("not until Monday") or that cover one recipient ("don't email Sam"). A host holds both as `ask` lines ([HOST.md H8.5](./HOST.md#8-standing-rules)).
 
 [thou-lint](./tools/README.md) checks a store against this format. It checks files, not host behavior. The behavior tests are in [HOST.md](./HOST.md#black-box-conformance).

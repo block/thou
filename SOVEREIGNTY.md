@@ -46,6 +46,8 @@ Knowing a person's preferences does not authorize an agent to send, publish, pur
 
 Stored context may narrow what an agent is allowed to do—for example, by recording a boundary—but it must not grant new powers. Consequential actions require their own explicit authorization.
 
+A boundary the person sets in their own words, such as "stop using email for me", holds until they lift it. Only the person's own words set or lift it, and turning memory off does not lift it.
+
 ## Revocation is real
 
 Turning context off must stop its use at the enforcement layer, not merely ask the agent to ignore it. A host that serves the store only through instructions to a model cannot promise this. It must say so in its conformance claim and its documentation ([HOST.md H0.3](./HOST.md#conformance-levels) and [H6.4](./HOST.md#6-security-posture)).

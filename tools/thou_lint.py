@@ -31,8 +31,12 @@ KEY_RE = re.compile(r"([a-z][a-z-]*): (.*)")
 BARE_KEY_RE = re.compile(r"([a-z][a-z-]*):\s*")
 QUOTED_RE = re.compile(r'"((?:[^"\\]|\\["\\])*)"')
 TARGET_RE = re.compile(r"me\.md|(?:topics|projects)/" + NAME)
-JOURNAL_PATH_RE = re.compile(r"-|me\.md|watches\.md|policy\.json|(?:topics|projects)/" + NAME
+JOURNAL_PATH_RE = re.compile(r"-|me\.md|watches\.md|rules\.md|policy\.json|(?:topics|projects)/" + NAME
                              + "|proposals/" + ID + r"\.md")
+# S11.1, the expression as written there: spaces and tabs around ' | ' and after ':' may vary, as in a line typed
+# by hand.
+RULE_RE = re.compile(r'- (stop|ask):[ \t]*([^|]*?)[ \t]*\|[ \t]*tools:[ \t]*([^|]*?)[ \t]*\|[ \t]*since[ \t]+([^ \t|]+)'
+                     r'(?:[ \t]*\|[ \t]*asked[ \t]+([^ \t|]+))?[ \t]*\|[ \t]*"(.*)"[ \t]*')
 AUTHORITY_RE = re.compile(r"person direct|external edit|accepted proposal " + ID)
 SUPPORTED_SPECS = ("0.1",)  # before 1.0, each minor version is its own format (S5.4)
 STATUSES = ("pending", "accepted", "refused")
@@ -364,6 +368,8 @@ def check_fields(rep, rel, fields):
     target = fields.get("target")
     if target == "watches.md":
         rep.error(rel, "target must not be watches.md (hosts never add watches)")
+    elif target == "rules.md":
+        rep.error(rel, "target must not be rules.md (a rule is set only on the person's own words, S11.5)")
     elif target and not TARGET_RE.fullmatch(target):
         rep.error(rel, "target must be me.md, topics/<name>.md or projects/<name>.md")
     if "words-from" in fields and fields["words-from"] not in ("person", "pasted", "agent"):
@@ -430,6 +436,9 @@ def check_journal(rep, root):
             rep.error("journal.md", "line %d: %s" % (number, problem))
         else:
             entries.append({"path": parts[1], "change": parts[2], "authority": parts[4][len("authority: "):]})
+            if parts[1] == "rules.md" and entries[-1]["authority"].startswith("accepted proposal"):
+                rep.error("journal.md", "line %d: rules.md changes only on the person's own words, "
+                                        "never by an accepted proposal (S11.5)" % number)
     if text and not text.endswith("\n"):
         rep.note("journal.md", "does not end with a line break; the next entry must start with one (S8.1)")
     return entries
@@ -454,6 +463,39 @@ def journal_problem(parts):
     return None
 
 
+def check_rules(rep, root):
+    """S11: rules.md. A host keeps a line it can't parse and doesn't apply it, so the person should hear (S11.4)."""
+    text = read_text(rep, root, "rules.md")
+    if text is None:
+        return
+    seen = {}
+    for number, line in enumerate(text.split("\n"), 1):
+        line = line[:-1] if line.endswith("\r") else line  # one CR before the LF isn't part of the line (S11.1)
+        if not line.startswith("- "):
+            continue
+        found = RULE_RE.fullmatch(line)
+        if not found:
+            rep.warn("rules.md", "line %d: not a rule line, so hosts keep it and don't apply it (S11.1)" % number)
+            continue
+        rep.counts["rules"] += 1
+        kind, what, tools, since, asked, words = found.groups()
+        if not what:
+            rep.warn("rules.md", "line %d: the rule doesn't say what it is about (S11.1)" % number)
+        elif what != what.lower():
+            rep.warn("rules.md", "line %d: what the rule is about must be lowercase (S11.1)" % number)
+        if not rfc3339(since):
+            rep.warn("rules.md", "line %d: since must be RFC 3339 UTC with Z, like 2026-11-22T20:30:00Z" % number)
+        if '"' in words:
+            rep.warn("rules.md", "line %d: the words hold a '\"', which hosts write as \"'\" (S11.1)" % number)
+        if len(words) > 300:
+            rep.warn("rules.md", "line %d: the words are over 300 characters (S11.1)" % number)
+        key = what.lower()  # hosts read what in lowercase
+        if key in seen:
+            rep.warn("rules.md", "line %d: a second rule on %r, after line %d; hosts apply both (S11.3)"
+                     % (number, key, seen[key]))
+        seen.setdefault(key, number)
+
+
 def count_watches(text):
     """S4.1: top-level list items outside fenced code blocks."""
     count, fence = 0, None
@@ -474,7 +516,7 @@ def lint(root):
     rep = Report()
     rep.counts = {"topics": 0, "projects": 0, "proposals": 0, "proposals_pending": 0,
                   "proposals_accepted": 0, "proposals_refused": 0, "proposals_invalid": 0,
-                  "watches": 0, "journal_entries": 0}
+                  "watches": 0, "journal_entries": 0, "rules": 0}
     me_path = os.path.join(root, "me.md")
     if not os.path.lexists(me_path):
         rep.note(".", "store absent: no me.md (a normal state; hosts behave as if no store exists)")
@@ -501,6 +543,8 @@ def lint(root):
         text = read_text(rep, root, "watches.md")
         if text is not None:
             rep.counts["watches"] = count_watches(text)
+    if os.path.lexists(os.path.join(root, "rules.md")):
+        check_rules(rep, root)
     entries = []
     if os.path.lexists(os.path.join(root, "journal.md")):
         entries = check_journal(rep, root)

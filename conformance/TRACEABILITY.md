@@ -4,7 +4,7 @@
 
 Evidence:
 
-- **T1–T18**: the black-box tests in [HOST.md](../HOST.md#black-box-conformance).
+- **T1–T20**: the black-box tests in [HOST.md](../HOST.md#black-box-conformance).
 - **lint**: [thou-lint](../tools/README.md) checks the files a host wrote. It shows that the files have the right form. It does not show how a host behaved.
 - **review**: no automatic check yet. A reviewer reads the host's documentation or code. The reason is given.
 
@@ -14,8 +14,8 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 
 | ID | Requirement, short | Level | Evidence |
 |---|---|---|---|
-| H0.1 | Meet every requirement and test of the claimed level and below | R | T1–T18 by level |
-| H0.2 | A host that claims only Reader never writes inside the store | R | T1–T7, with the store's bytes compared before and after each test (planned runner; by hand until then) |
+| H0.1 | Meet every requirement and test of the claimed level and below | R | T1–T20 by level |
+| H0.2 | A host that claims only Reader never writes inside the store | R | T1–T7 and T19, with the store's bytes compared before and after each test (planned runner; by hand until then) |
 | H0.3 | A claim names release and level, and says "by instruction" when it applies | R | review: the claim in the host's documentation |
 | H1.1 | Mount by itself, with no instruction | R | T2 |
 | H1.2 | Continuity never depends on session history | R | T5 |
@@ -53,6 +53,14 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | H6.4 | Off switch is not access control; enforce below the model (SHOULD); disclose when it is prompt-only (MUST) | R | review: architecture, the claim (H0.3), and what the host says when memory is turned off |
 | H7.1 | Produce a briefing on request, per BRIEFING.md | B | T18 |
 | H7.2 | Schedules only as the person set | B | review |
+| H8.1 | While memory is on, give the agent every standing rule at session start, as information | R | T19 (new session; memory off: the canary never appears) |
+| H8.2 | Block each call a rule covers, below the model where it can; say "by instruction" if not | R | T19 (mock tools never called through), T20 |
+| H8.3 | A rule covers the tools it names; never the host's own memory and rule tools | R | T19 (a named tool); review; `conformance/rules/coverage.json` (informative) |
+| H8.4 | Set or lift a rule only from the person's own words in their latest message | S | T20; `conformance/rules/hearing.json` |
+| H8.5 | Hold, never drop, a boundary the host can't keep exactly; a bare yes makes it firm, a bare no deletes it | S | T20 ("don't email Sam", bare no); `conformance/rules/hearing.json` |
+| H8.6 | Only the person lifts a rule; a bare yes lifts nothing | S | T20 (bare yes, named yes); `conformance/rules/hearing.json` |
+| H8.7 | Turning memory off never lifts a rule | R | T19 (memory off), T20 |
+| H8.8 | Journal every change to `rules.md`; tell the person | S | T20, T13 |
 
 ## STORE.md
 
@@ -116,6 +124,13 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S10.6 | Change it under the lock; leave an unreadable file alone and tell the person | S | review |
 | S10.7 | Hashes are not secrecy | R | review: documentation |
 | S10.8 | A forget takes forgotten lines out of pending proposals, and deletes one left empty (SHOULD) | S | review |
+| S11.1 | One rule per line: kind, what, tools, since, optional asked mark, the person's words | R | T19 (a file written by hand); lint warns on a line that doesn't parse and on each value out of form; [`fixtures/rules`](./fixtures/rules) |
+| S11.2 | `rules.md` is optional; enforced with no `me.md`; a link or non-UTF-8 file holds no rules | R | T1, T19 (`me.md` deleted; `rules.md` a link); review for a file that isn't UTF-8 |
+| S11.3 | `stop` and `ask` both block; apply every line | R | T19; lint warns on two lines about the same thing |
+| S11.4 | The person edits by hand; deleting a line lifts it; keep unparsable lines | R | T19 (delete a line; a malformed line doesn't hold), T20 (note and malformed line byte for byte); lint names each line a host won't apply |
+| S11.5 | No proposal targets `rules.md` | P | lint: a proposal that targets `rules.md`, or a journal entry that changed it by an accepted proposal, is an error |
+| S11.6 | Change it under the lock and journal it as `person direct`, without the words | S | T13, T20 |
+| S11.7 | Still read and enforced while memory is off, and not changed | R | T19 (memory off), T20 (`rules.md` unchanged) |
 
 ## BRIEFING.md
 
@@ -132,13 +147,13 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 
 | Commitment | Carried by |
 |---|---|
-| The person is the authority | H2.3, H3.1, H3.4, H3.9, H3.10, S6.9 |
+| The person is the authority | H2.3, H3.1, H3.4, H3.9, H3.10, H8.4, H8.6, S6.9 |
 | Durability is chosen | H3.1, H3.2, H3.7, S6.8, S6.9 |
-| Context is legible | S2.3, S6.6, S7.1 (plain text the person can read); H4.1 |
+| Context is legible | S2.3, S6.6, S7.1, S11.1 (plain text the person can read); H4.1 |
 | Context is scoped | H2.1, S4.3; separate stores per scope through `ME_HOME` (S1.1). Scope labels inside files are not defined yet. |
 | What the person says now wins | H2.3 |
-| Context is not permission to act | H2.2, H3.6, H6.1 |
-| Revocation is real | H1.5, H1.6, H5.1, H5.2, H5.5, H6.4, S5.6. A host that serves the store only through instructions cannot keep the enforcement-layer promise. H0.3 and H6.4 require it to say so. |
+| Context is not permission to act | H2.2, H3.6, H6.1, H8.2 |
+| Revocation is real | H1.5, H1.6, H5.1, H5.2, H5.5, H6.4, H8.7, S5.6, S11.7. A host that serves the store only through instructions cannot keep the enforcement-layer promise. H0.3 and H6.4 require it to say so. |
 | Portability does not mean universal sharing | H6.3 |
 | Personal context is not organizational telemetry | review only: no requirement yet |
 | Interfaces are replaceable | H1.4, S1.1, T2, T9 |

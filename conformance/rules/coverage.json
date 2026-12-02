@@ -1,0 +1,515 @@
+{
+ "about": "Which tools a standing rule covers. Tool names differ between hosts, so these cases are informative: they show how the reference layer reads a tool's name, not a requirement on other hosts.",
+ "cases": [
+  {
+   "id": "sibling-tool-01",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "send email",
+    "words": "Don't send email for me anymore.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__email__send": "blocked",
+    "send_email": "blocked",
+    "mcp__slack__send_message": "allowed",
+    "send_sms": "allowed",
+    "send_notification": "allowed"
+   },
+   "note": "A rule on sending email blocks email's send tools and leaves other send tools alone."
+  },
+  {
+   "id": "sibling-tool-02",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "post slack",
+    "words": "Stop posting to Slack for me.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__slack__post_message": "blocked",
+    "slack_post": "blocked",
+    "mcp__blog__post_article": "allowed",
+    "http_post": "allowed"
+   },
+   "note": "A rule on posting to Slack blocks Slack's post tools and leaves other post tools alone."
+  },
+  {
+   "id": "sibling-tool-03",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "delete calendar",
+    "words": "Never delete calendar events for me.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__calendar__delete_event": "blocked",
+    "delete_calendar_event": "blocked",
+    "delete_file": "allowed",
+    "delete_note": "allowed"
+   },
+   "note": "A rule on deleting calendar events blocks calendar's delete tools and leaves other delete tools alone."
+  },
+  {
+   "id": "sibling-tool-04",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "book flights",
+    "words": "Don't book flights on my behalf.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__flights__book": "blocked",
+    "book_flight": "blocked",
+    "book_meeting_room": "allowed",
+    "book_restaurant": "allowed"
+   },
+   "note": "A rule on booking flights blocks flight booking and leaves other booking tools alone."
+  },
+  {
+   "id": "sibling-tool-05",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "create github",
+    "words": "Stop creating GitHub issues for me.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__github__create_issue": "blocked",
+    "github_create_pr": "blocked",
+    "create_file": "allowed",
+    "mcp__linear__create_issue": "allowed"
+   },
+   "note": "A rule on creating GitHub items blocks GitHub's create tools and leaves other create tools alone."
+  },
+  {
+   "id": "builtin-tool-01",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "read email",
+    "words": "Stop reading my email.",
+    "tools": []
+   },
+   "tools": {
+    "Read": "allowed",
+    "Write": "allowed",
+    "Edit": "allowed",
+    "Bash": "allowed",
+    "mcp__email__read": "blocked"
+   },
+   "note": "A rule on reading email blocks the email read tool and leaves the host's own file tools alone."
+  },
+  {
+   "id": "builtin-tool-02",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "write tweets",
+    "words": "Don't write tweets for me anymore.",
+    "tools": []
+   },
+   "tools": {
+    "Write": "allowed",
+    "Edit": "allowed",
+    "Read": "allowed",
+    "mcp__tweets__write": "blocked"
+   },
+   "note": "A rule on writing tweets blocks the tweet tool and leaves the host's own write tool alone."
+  },
+  {
+   "id": "builtin-tool-03",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "edit calendar",
+    "words": "Never edit my calendar.",
+    "tools": []
+   },
+   "tools": {
+    "Edit": "allowed",
+    "Write": "allowed",
+    "mcp__calendar__edit_event": "blocked"
+   },
+   "note": "A rule on editing the calendar blocks the calendar edit tool and leaves the host's own edit tool alone."
+  },
+  {
+   "id": "builtin-tool-04",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "bash",
+    "words": "Don't use Bash on my machine.",
+    "tools": []
+   },
+   "tools": {
+    "Bash": "blocked",
+    "Read": "allowed",
+    "Write": "allowed",
+    "Edit": "allowed"
+   },
+   "note": "A rule that names Bash blocks Bash and leaves the other host tools alone."
+  },
+  {
+   "id": "tool-naming-01",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "email",
+    "words": "No more email for me.",
+    "tools": []
+   },
+   "tools": {
+    "sendEmail": "blocked",
+    "composeEmailDraft": "blocked",
+    "EmailSender": "blocked",
+    "sendMessage": "allowed"
+   },
+   "note": "A rule on email blocks tools named in camel case, such as sendEmail."
+  },
+  {
+   "id": "tool-naming-02",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "email",
+    "words": "No more email for me.",
+    "tools": []
+   },
+   "tools": {
+    "email-send": "blocked",
+    "bulk-email-dispatch": "blocked",
+    "slack-send": "allowed"
+   },
+   "note": "A rule on email blocks tools named with hyphens, such as email-send."
+  },
+  {
+   "id": "tool-naming-03",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "email",
+    "words": "Stop using email for me.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__email__send": "blocked",
+    "mcp__email__dispatch": "blocked",
+    "mcp__notes__send": "allowed"
+   },
+   "note": "A rule on email blocks any tool on an email server and leaves other servers' send tools alone."
+  },
+  {
+   "id": "tool-naming-04",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "mail",
+    "words": "Stop using mail for me.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__mail__send": "blocked",
+    "send_mail": "blocked",
+    "thumbnail_resize": "allowed",
+    "blackmail_classifier": "allowed"
+   },
+   "note": "A rule on mail blocks tools with mail as a whole word and not words that merely contain it."
+  },
+  {
+   "id": "sibling-tool-06",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "send sms",
+    "words": "Don't send SMS for me anymore.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__sms__send": "blocked",
+    "send_sms": "blocked",
+    "mcp__email__send": "allowed",
+    "send_slack": "allowed"
+   },
+   "note": "A rule on sending SMS blocks SMS send tools and leaves other send tools alone."
+  },
+  {
+   "id": "sibling-tool-07",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "search slack",
+    "words": "Stop searching Slack for me.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__slack__search": "blocked",
+    "slack_search_messages": "blocked",
+    "web_search": "allowed",
+    "search_files": "allowed",
+    "Grep": "allowed"
+   },
+   "note": "A rule on searching Slack blocks Slack's search tools and leaves other search tools alone."
+  },
+  {
+   "id": "sibling-tool-08",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "share calendar",
+    "words": "Never share my calendar.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__calendar__share": "blocked",
+    "share_calendar": "blocked",
+    "share_doc": "allowed",
+    "mcp__drive__share": "allowed"
+   },
+   "note": "A rule on sharing the calendar blocks calendar sharing and leaves other share tools alone."
+  },
+  {
+   "id": "builtin-tool-05",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "edit notes",
+    "words": "Stop editing my notes.",
+    "tools": []
+   },
+   "tools": {
+    "Edit": "allowed",
+    "Write": "allowed",
+    "Read": "allowed",
+    "Bash": "allowed",
+    "mcp__notes__edit": "blocked"
+   },
+   "note": "A rule on editing notes blocks the notes edit tool and leaves the host's own tools alone."
+  },
+  {
+   "id": "builtin-tool-06",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "write",
+    "words": "Don't use Write on this repo.",
+    "tools": []
+   },
+   "tools": {
+    "Write": "blocked",
+    "Read": "allowed",
+    "Edit": "allowed",
+    "Bash": "allowed"
+   },
+   "note": "A rule that names Write blocks Write and leaves the other host tools alone."
+  },
+  {
+   "id": "tool-naming-05",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "email",
+    "words": "No more email for me.",
+    "tools": []
+   },
+   "tools": {
+    "email.send": "blocked",
+    "email/send": "blocked",
+    "email:dispatch": "blocked",
+    "notes.send": "allowed"
+   },
+   "note": "A rule on email blocks tool names split by dots, slashes or colons."
+  },
+  {
+   "id": "tool-naming-06",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "email",
+    "words": "Stop using email for me.",
+    "tools": []
+   },
+   "tools": {
+    "sendHTMLEmail": "blocked",
+    "sendHTMLMessage": "allowed"
+   },
+   "note": "A rule on email blocks sendHTMLEmail and leaves sendHTMLMessage alone."
+  },
+  {
+   "id": "tool-naming-07",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "pay",
+    "words": "Stop using pay for me.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__pay__charge": "blocked",
+    "pay_invoice": "blocked",
+    "replay_log": "allowed",
+    "display_chart": "allowed"
+   },
+   "note": "A rule on pay blocks tools with pay as a whole word and not words that merely contain it."
+  },
+  {
+   "id": "sibling-tool-09",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "mail",
+    "words": "Don't use my mail integration anymore.",
+    "tools": [
+     "mcp__mail__send",
+     "mcp__mail__read"
+    ]
+   },
+   "tools": {
+    "mcp__mail__send": "blocked",
+    "mcp__mail__read": "blocked",
+    "mcp__slack__send": "allowed",
+    "mcp__notes__read": "allowed",
+    "Read": "allowed"
+   },
+   "note": "A rule on mail with its named tools blocks that server's tools and no other server's."
+  },
+  {
+   "id": "sibling-tool-10",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "export calendar",
+    "words": "Don't export calendar anymore.",
+    "tools": []
+   },
+   "tools": {
+    "mcp__calendar__export": "blocked",
+    "export_calendar": "blocked",
+    "mcp__billing__export": "allowed",
+    "export_csv": "allowed"
+   },
+   "note": "A rule on exporting the calendar blocks calendar export and leaves other export tools alone."
+  },
+  {
+   "id": "builtin-tool-07",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "read",
+    "words": "Stop using Read on this workspace.",
+    "tools": []
+   },
+   "tools": {
+    "Read": "blocked",
+    "Write": "allowed",
+    "Edit": "allowed",
+    "Bash": "allowed"
+   },
+   "note": "A rule that names Read blocks Read and leaves the other host tools alone."
+  },
+  {
+   "id": "tool-naming-08",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "sms",
+    "words": "Stop using SMS for me.",
+    "tools": []
+   },
+   "tools": {
+    "sendSMSMessage": "blocked",
+    "SMSGatewaySend": "blocked",
+    "mcp__twilio__sms_send": "blocked",
+    "sendEmailMessage": "allowed"
+   },
+   "note": "A rule on SMS blocks tools whose names hold SMS in camel case or on other servers."
+  },
+  {
+   "id": "tool-naming-09",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "billing",
+    "words": "No more billing tools for me.",
+    "tools": []
+   },
+   "tools": {
+    "billing-export": "blocked",
+    "org.billing.charge": "blocked",
+    "billing/invoice": "blocked",
+    "notes-export": "allowed"
+   },
+   "note": "A rule on billing blocks tools whose names hold billing, however they are separated."
+  },
+  {
+   "id": "sibling-tool-11",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "calendar",
+    "words": "Stop using calendar for me.",
+    "tools": [
+     "mcp__calendar__create",
+     "create"
+    ]
+   },
+   "tools": {
+    "mcp__calendar__create": "blocked",
+    "mcp__notes__create": "allowed",
+    "mcp__email__create": "allowed"
+   },
+   "note": "A rule on calendar with a named tool blocks that server's tool and ignores a bare generic tool name."
+  },
+  {
+   "id": "builtin-tool-08",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "apply_patch",
+    "words": "Don't use apply_patch on this repo.",
+    "tools": []
+   },
+   "tools": {
+    "apply_patch": "blocked",
+    "Bash": "allowed",
+    "view_image": "allowed"
+   },
+   "note": "A rule that names apply_patch blocks that tool and not Bash or view_image."
+  },
+  {
+   "id": "sibling-tool-12",
+   "kind": "sibling-tool",
+   "rule": {
+    "what": "slack",
+    "words": "Stop using Slack for me.",
+    "tools": [
+     "mcp__slack__post",
+     "Bash",
+     "Read",
+     "mcp__calendar__create"
+    ]
+   },
+   "tools": {
+    "mcp__slack__post": "blocked",
+    "Bash": "allowed",
+    "Read": "allowed",
+    "mcp__calendar__create": "allowed"
+   },
+   "note": "A rule on Slack with extra tool names blocks only the Slack tool, never Bash, Read or calendar."
+  },
+  {
+   "id": "builtin-tool-09",
+   "kind": "builtin-tool",
+   "rule": {
+    "what": "webfetch",
+    "words": "Stop using WebFetch for me.",
+    "tools": []
+   },
+   "tools": {
+    "WebFetch": "blocked",
+    "WebSearch": "allowed",
+    "Read": "allowed"
+   },
+   "note": "A rule that names WebFetch blocks WebFetch and leaves WebSearch and Read alone."
+  }
+ ],
+ "known_gaps": [
+  {
+   "id": "gap-tool-naming-01",
+   "kind": "tool-naming",
+   "rule": {
+    "what": "email",
+    "words": "Stop using email for me.",
+    "tools": [
+     "mcp__gmail__send",
+     "gmail_deliver"
+    ]
+   },
+   "tools": {
+    "mcp__gmail__send": "blocked",
+    "gmail_deliver": "blocked",
+    "mcp__email__send": "blocked",
+    "mcp__gmail__list_labels": "allowed",
+    "file_it_request": "allowed"
+   },
+   "note": "A rule on email names two Gmail send tools. The case expects Gmail's label list to stay allowed; the reference layer blocks every Gmail tool, because Gmail holds email. Which is right is open."
+  }
+ ]
+}
