@@ -15,7 +15,8 @@ store with no migration:
   python3 layer/tests/two_host_e2e.py [--model sonnet] [--keep]
 
 Needs signed-in `claude` and `codex` CLIs. Every run uses a fresh temp store through ME_HOME and
-project-local hooks in the temp working folder. It never reads or writes ~/.me or ~/.codex.
+project-local hooks in the temp working folder. It never reads or writes ~/.me. Codex still reads its own
+config and sign-in from ~/.codex, and any hooks you have there run too.
 """
 
 import argparse
