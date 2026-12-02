@@ -185,6 +185,7 @@ Every protocol document listed below starts with a status line. There are three 
 - [SYSTEM.md](./SYSTEM.md) — the conceptual system map
 - [EXTENSIONS.md](./EXTENSIONS.md) — the open-source boundary and candidate extensions
 - [EXPERIMENTS.md](./EXPERIMENTS.md) — how the protocol is tested
+- [EVALUATION.md](./EVALUATION.md) — what any evaluation of an agent must check, and how it must be run; [EVAL_SCHEMA.md](./EVAL_SCHEMA.md) is its file format
 
 **When documents disagree**, HOST.md and STORE.md win, then BRIEFING.md, then the guides, then the non-normative notes. SOVEREIGNTY.md says what the rules are for. A rule that breaks a commitment in it is a bug to fix.
 
