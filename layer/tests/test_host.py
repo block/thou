@@ -661,11 +661,22 @@ class OnRead(StoreTest):
                 os.environ[variable] = moved + "\n"
                 write_file(os.path.join(moved + "\n", *tail), "x")
                 self.assertIsNone(thou_mcp.own_memory_file(client), client)  # a name that can't be shown
+                os.environ[variable] = os.path.relpath(moved)
+                self.assertTrue(os.path.isfile(os.path.relpath(os.path.join(moved, *tail))))
+                self.assertIsNone(thou_mcp.own_memory_file(client), client)  # relative: a file of the work folder
+                os.environ[variable] = ""
+                self.assertEqual(thou_mcp.own_memory_file(client.upper()), at_home)
             shutil.rmtree(home)
             shutil.rmtree(moved)
             shutil.rmtree(moved + "\n")
-        for client in ("cursor", "", None):
-            self.assertIsNone(thou_mcp.own_memory_file(client))
+        with mock.patch.dict(os.environ, {"HOME": home, "CODEX_HOME": "", "GOOSE_PATH_ROOT": ""}):
+            write_file(os.path.join(home, ".codex", "AGENTS.md"), "x")
+            write_file(os.path.join(home, ".config", "goose", ".goosehints"), "x")
+            self.assertEqual(thou_mcp.own_memory_file("codex_cli_rs"), os.path.join(home, ".codex", "AGENTS.md"))
+            self.assertEqual(thou_mcp.own_memory_file("goose"), os.path.join(home, ".config", "goose", ".goosehints"))
+            write_file(os.path.join(home, ".claude", "CLAUDE.md"), "x")
+            for client in ("claude-desktop", "claude-ai", "unclaude", "mcp-codex-proxy", "goosey", "cursor", "", None):
+                self.assertIsNone(thou_mcp.own_memory_file(client), client)  # not a client that reads that file
 
     def test_the_client_name_is_short_and_visible(self):
         import io
@@ -1658,8 +1669,9 @@ class Quoted(Served):
         self.write("me.md", "- I'm vegetarian.\n- I build bikes.\n")
         self.say("Please forget that I'm vegetarian.")
         self.one("list")
-        self.server.host.agent = "codex-mcp-client"
-        with mock.patch.dict(os.environ, {"HOME": home, "CODEX_HOME": ""}):
+        with mock.patch.dict(os.environ, {"ME_HOME": self.root, "HOME": home, "CODEX_HOME": ""}):
+            self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                "params": {"clientInfo": {"name": "codex-mcp-client"}}})
             answer = self.one("forget", path="me.md", text="- I'm vegetarian.", quote="Please forget that I'm vegetarian")
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(answer["after"], thou_mcp.AFTER_FORGET % (thou_mcp.OWN_FILE % own))
