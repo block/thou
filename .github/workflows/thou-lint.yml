@@ -8,6 +8,7 @@ on:
       - "conformance/**"
       - "layer/**"
       - "evals/**"
+      - "field/**"
       - ".claude-plugin/**"
       - ".github/workflows/thou-lint.yml"
   push:
@@ -18,6 +19,7 @@ on:
       - "conformance/**"
       - "layer/**"
       - "evals/**"
+      - "field/**"
       - ".claude-plugin/**"
       - ".github/workflows/thou-lint.yml"
 
@@ -54,3 +56,29 @@ jobs:
         run: python -m unittest discover -s layer/tests -p 'test_*.py'
       - name: Check every eval file
         run: python evals/schema/check.py --strict evals/*/*.json
+
+  field:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Field core tests and standalone build
+        run: |
+          node --test field/tests/*.test.mjs
+          node field/build.mjs --out "${RUNNER_TEMP}/field.html"
+      - name: Buzz local-folder host tests
+        working-directory: layer/buzz
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test

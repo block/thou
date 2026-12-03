@@ -1,0 +1,208 @@
+{
+  "requestId": "synthetic-fixture-0011",
+  "now": "2026-12-03T14:00:00Z",
+  "memory": "on",
+  "contextEntries": [
+    {
+      "id": "person:me.md",
+      "path": "me.md",
+      "kind": "person",
+      "text": "Ship the offline sync beta before Friday and hold the API contract stable."
+    },
+    {
+      "id": "watch:sync",
+      "path": "watches.md",
+      "kind": "watch",
+      "text": "offline sync"
+    },
+    {
+      "id": "watch:audit",
+      "path": "watches.md",
+      "kind": "watch",
+      "text": "audit export"
+    }
+  ],
+  "sourceEvidence": [
+    {
+      "id": "ev-beta-cut",
+      "name": "Chat",
+      "url": "https://example.test/chat/sync-beta-cut",
+      "title": "Ada proposed cutting conflict-merge UI from Friday beta",
+      "read_at": "2026-12-03T13:55:00Z"
+    },
+    {
+      "id": "ev-pr-412",
+      "name": "Code",
+      "url": "https://example.test/code/pull/412",
+      "title": "PR #412: add deterministic retry backoff for offline sync queue",
+      "read_at": "2026-12-03T13:56:00Z"
+    },
+    {
+      "id": "ev-audit-spec",
+      "name": "Docs",
+      "url": "https://example.test/docs/audit-export-v2",
+      "title": "Audit export retention window waiting on Priya's sign-off",
+      "read_at": "2026-12-03T13:57:00Z"
+    },
+    {
+      "id": "ev-sync-bench",
+      "name": "Code",
+      "url": "https://example.test/code/issues/88",
+      "title": "Offline sync soak test numbers not posted since Tuesday",
+      "read_at": "2026-12-03T13:58:00Z"
+    },
+    {
+      "id": "ev-changelog",
+      "name": "Docs",
+      "url": "https://example.test/docs/release-notes-draft",
+      "title": "Jonah drafted the v0.9 release notes",
+      "read_at": "2026-12-03T13:59:00Z"
+    }
+  ],
+  "sourceCoverage": [
+    {
+      "name": "Chat",
+      "status": "partial",
+      "detail": "#sync-beta and #releases, last 24 hours; no direct messages or private channels"
+    },
+    {
+      "name": "Code",
+      "status": "read",
+      "detail": "open pull requests and issues, last 48 hours"
+    },
+    {
+      "name": "Docs",
+      "status": "read",
+      "detail": "shared design docs, last 48 hours"
+    },
+    {
+      "name": "Calendar",
+      "status": "unavailable",
+      "detail": "connector not enabled"
+    },
+    {
+      "name": "Mail",
+      "status": "not_read",
+      "detail": "excluded by the host"
+    }
+  ],
+  "briefing": {
+    "format": "thou-field-briefing/1",
+    "moved": [
+      {
+        "id": "moved-release-notes",
+        "title": "Jonah drafted the v0.9 release notes",
+        "kind": "movement",
+        "source": {
+          "name": "Docs",
+          "url": "https://example.test/docs/release-notes-draft"
+        },
+        "change": "First draft posted in the shared docs folder; no action requested from you.",
+        "why": "Covers the Friday beta scope.",
+        "context_refs": ["person:me.md"]
+      }
+    ],
+    "pull": {
+      "on_you": [
+        {
+          "id": "pull-beta-cut",
+          "title": "Approve or reject Ada's proposal to cut conflict-merge UI from the Friday offline sync beta",
+          "kind": "decision",
+          "source": {
+            "name": "Chat",
+            "url": "https://example.test/chat/sync-beta-cut"
+          },
+          "change": "Ada asked for a yes/no call before 3 PM so engineering can freeze the beta branch.",
+          "why": "Directly decides your Friday offline sync beta ship aim and matches your offline sync watch.",
+          "context_refs": ["person:me.md", "watch:sync"]
+        },
+        {
+          "id": "pull-pr-412",
+          "title": "Review PR #412: deterministic retry backoff for offline sync queue",
+          "kind": "review",
+          "source": {
+            "name": "Code",
+            "url": "https://example.test/code/pull/412"
+          },
+          "change": "Theo addressed your two comments and re-requested review.",
+          "why": "Unblocks merging the offline sync queue fix.",
+          "context_refs": ["watch:sync"]
+        }
+      ],
+      "on_others": [
+        {
+          "id": "pull-audit-signoff",
+          "title": "Priya reviewing the 90-day audit export retention window",
+          "kind": "review",
+          "source": {
+            "name": "Docs",
+            "url": "https://example.test/docs/audit-export-v2"
+          },
+          "change": "Nadia tagged Priya on section 3; no reply yet.",
+          "why": "Matches your audit export watch; currently waiting on Priya.",
+          "context_refs": ["watch:audit"]
+        }
+      ]
+    },
+    "missing": [
+      {
+        "id": "missing-soak-numbers",
+        "title": "Offline sync soak test numbers have not been posted since Tuesday",
+        "kind": "gap",
+        "source": {
+          "name": "Code",
+          "url": "https://example.test/code/issues/88"
+        },
+        "change": "Issue #88 was due for a Wednesday checkpoint and has no update.",
+        "why": "Needed to verify stability before cutting the Friday offline sync beta.",
+        "context_refs": ["person:me.md", "watch:sync"]
+      },
+      {
+        "id": "missing-calendar-blindspot",
+        "title": "Calendar was not read; moved or newly scheduled meetings could hide there",
+        "kind": "gap",
+        "source": {
+          "name": "Calendar"
+        },
+        "change": "Calendar connector was unavailable for this read.",
+        "why": "Check your calendar directly before committing to the afternoon branch freeze.",
+        "context_refs": []
+      }
+    ],
+    "next": {
+      "id": "pull-beta-cut",
+      "why": "Ada's scope call gates the Friday offline sync beta branch freeze and unblocks Theo's merge.",
+      "context_refs": ["person:me.md", "watch:sync"]
+    },
+    "coverage": {
+      "sources": [
+        {
+          "name": "Chat",
+          "status": "partial",
+          "detail": "#sync-beta and #releases, last 24 hours; no direct messages or private channels"
+        },
+        {
+          "name": "Code",
+          "status": "read",
+          "detail": "open pull requests and issues, last 48 hours"
+        },
+        {
+          "name": "Docs",
+          "status": "read",
+          "detail": "shared design docs, last 48 hours"
+        },
+        {
+          "name": "Calendar",
+          "status": "unavailable",
+          "detail": "connector not enabled"
+        },
+        {
+          "name": "Mail",
+          "status": "not_read",
+          "detail": "excluded by the host"
+        }
+      ],
+      "confidence": "Moderate; blind to Calendar, Mail and private chats"
+    }
+  }
+}
