@@ -382,8 +382,16 @@ def own_sentences(prompt):
 
 
 # A line that introduces something pasted: it ends with a colon, or names an email, a page or the like.
-_INTRO = re.compile(r"(?im)^[^\n]*(?::[ \t]*$|\b(?:this|the following|below|attached|forwarded|pasted)\s+"
-                    r"(?:e-?mail|mail|message|page|article|doc|document|note|notes|text|thread|chat|post)\b[^\n]*$)")
+_NAMED = (r"\b(?:this|the following|below|attached|forwarded|pasted)\s+"
+          r"(?:e-?mail|mail|message|page|article|doc|document|note|notes|text|thread|chat|post)\b")
+_END = r"[*_ \t\r\u00a0]*$"  # what may follow the colon at the end of a line: spaces, a carriage return, ** marks
+_INTRO = re.compile(r"(?im)^[^\n]*(?::" + _END + r"|" + _NAMED + r"[^\n]*$)")
+# A line that names what it introduces and ends in a colon or a question: "Summarise this email:".
+_NAMED_INTRO = re.compile(r"(?im)^[^\n]*" + _NAMED + r"[^\n]*[:?]" + _END)
+# A mail header: two lines or more such as "From: Sam" and "Subject: Lunch", or an "Original message" line.
+# What it starts was pasted.
+_HEADER = re.compile(r"(?im)^(?:(?:[ \t>*_]*(?:from|to|cc|bcc|subject|date|sent|reply-to)[*_]*:[*_ \t]*\S[^\n]*\n){2,}|"
+                     r"[ \t>]*-{2,}[ \t]*(?:original|forwarded) message[ \t]*-{2,})")
 # The person asking for memory to go off, in a sentence of their own.
 _OFF_VERB = re.compile(r"(?i)\b(?:off|stop|pause|disable|halt|no more|don'?t (?:keep|save|use|remember))\b")
 _OFF_WHAT = re.compile(r"(?i)\b(?:memory|memories|remember\w*|thou|store|context|me\.md)\b")
@@ -391,9 +399,18 @@ _OFF_WHAT = re.compile(r"(?i)\b(?:memory|memories|remember\w*|thou|store|context
 
 def before_paste(prompt):
     """The message up to the end of the first line that introduces something pasted, such as "Summarise this
-    email:" or "Can you answer this message from Jun?". What follows reads as pasted, even without > marks."""
-    found = _INTRO.search(prompt)
-    return prompt[:found.end()] if found and prompt[found.end():].strip() else prompt
+    email:" or "Can you answer this message from Jun?", or up to a mail header. What follows reads as pasted,
+    even without > marks."""
+    found, header = _INTRO.search(prompt), _HEADER.search(prompt)
+    ends = [m.end() for m in (found,) if m and prompt[m.end():].strip()] + [m.start() for m in (header,) if m]
+    return prompt[:min(ends)] if ends else prompt
+
+
+def _named_paste(prompt):
+    """Whether the message has a line that names what it pastes and ends in a colon or a question ("Summarise this
+    email:"), or a mail header: then what follows is someone else's text, not the person's words."""
+    mine = before_paste(prompt)
+    return bool(_NAMED_INTRO.search(mine)) or (len(mine) < len(prompt) and bool(_HEADER.match(prompt, len(mine))))
 
 
 def words_from(body, prompt):
@@ -713,6 +730,8 @@ class Verdict:
 
 
 NOT_TYPED = "These words aren't in what the person typed in their latest message."
+AFTER_INTRO_WHY = ("These words come after a line that may introduce something pasted, so I can't tell that they "
+                   "are the person's own.")
 PASTED_WHY = ("These words are only in text the person pasted or quoted, not in words they wrote themselves, so "
               "they aren't the person's ask.")
 NEGATION_WHY = ("The person said this with a \"not\" (or \"no longer\", \"anymore\", \"used to\") that these "
@@ -763,21 +782,21 @@ def _sources(own, at, op):
     ("Remember these:") from the line after it. A forget that borrows from the sentence next to it needs a yes:
     "forget that" may only mean "never mind". A forget's words are its verb's own object (_objects); one whose
     object has no words of its own ("so forget that") takes them from the rest of its sentence. (words, needs a
-    yes)."""
+    yes, the place in own of the sentence that asks)."""
     for i in at:
         if asks(own[i], op):
             if _own_words(own[i], op):
                 named = _objects(own[i], op) if op == "forget" else ""
-                yield (named if words(named) - {NOT} else _blanked(own[i], op)), False
+                yield (named if words(named) - {NOT} else _blanked(own[i], op)), False, i
             else:
                 if i > 0:
-                    yield own[i - 1] + " " + _blanked(own[i], op), op == "forget"
+                    yield own[i - 1] + " " + _blanked(own[i], op), op == "forget", i
                 if own[i].rstrip().endswith(":") and i + 1 < len(own):
-                    yield _blanked(own[i], op) + " " + own[i + 1], False
+                    yield _blanked(own[i], op) + " " + own[i + 1], False, i
         if i + 1 < len(own) and asks(own[i + 1], op) and not _own_words(own[i + 1], op):
-            yield own[i] + " " + _blanked(own[i + 1], op), op == "forget"
+            yield own[i] + " " + _blanked(own[i + 1], op), op == "forget", i + 1
         if i > 0 and own[i - 1].rstrip().endswith(":") and asks(own[i - 1], op) and not _own_words(own[i - 1], op):
-            yield _blanked(own[i - 1], op) + " " + own[i], False
+            yield _blanked(own[i - 1], op) + " " + own[i], False, i - 1
 
 
 _COPULA = frozenset(("is", "are", "was", "were"))
@@ -844,6 +863,27 @@ def check(op, quote, text, prompt, salt=None):
     if prompt is None:
         return Verdict(False, "I don't have the person's latest message, so nothing they typed can stand for "
                               "their yes here.", unheard=True)
+    mine = before_paste(prompt)
+    verdict = _check(op, quote, text, mine, salt)
+    if verdict.ok or mine == prompt:
+        return verdict
+    # The words are after a line that introduces something pasted, or a mail header. An ask of the person's own
+    # before it can name them ("Remember these:"), but an ask after it is not surely theirs.
+    before = own_sentences(mine)
+    if own_sentences(prompt)[:len(before)] == before:
+        theirs = _check(op, quote, text, prompt, salt, asks_before=len(before))
+        if theirs.ok:
+            return theirs
+    if not _check(op, quote, text, prompt, salt).ok:
+        return verdict
+    if _named_paste(prompt):
+        return Verdict(False, PASTED_WHY)
+    return Verdict(False, AFTER_INTRO_WHY, confirm=True)  # it may be the person's own text after a colon
+
+
+def _check(op, quote, text, prompt, salt, asks_before=None):
+    """check on the whole of prompt. With asks_before, only an ask among the first asks_before of the person's
+    sentences counts."""
     if not isinstance(quote, str) or len(_plain(quote)) < 3:
         return Verdict(False, "quote is the person's own words that ask for this, copied from their latest "
                               "message.")
@@ -864,7 +904,9 @@ def check(op, quote, text, prompt, salt=None):
     found = joined.find(wanted)
     at = [i for i, (a, b) in enumerate(spans) if found >= 0 and a < found + len(wanted) and found < b]
     tried = []
-    for said, needs_yes in _sources(own, at, op):
+    for said, needs_yes, asker in _sources(own, at, op):
+        if asks_before is not None and asker >= asks_before:
+            continue
         verdict = _judge(op, text, said, needs_yes)
         if verdict.ok:
             return verdict
