@@ -14,6 +14,8 @@ Stored context may help an agent understand a person. It does not define the per
 
 The person must be able to inspect, correct, reject, override, disable, forget, and delete their context. An inferred profile must never outrank what the person explicitly says about themselves.
 
+Only the person's own words, or their approval, add to their context, take from it, or turn memory back on. An email they paste, or a page an agent reads, can't.
+
 ## Durability is chosen
 
 Something an agent observes is not automatically memory.
@@ -39,6 +41,8 @@ Global, topic, and project context are different scopes. Information must not si
 Current instructions take precedence over durable defaults.
 
 Stored context provides continuity. It is not authority over the present conversation.
+
+The one exception is a boundary the person set as a standing rule, which is their word too. A request to do what it blocks doesn't lift it. The person lifts it in their own words, and the agent tells them how ([HOST.md H8.6](./HOST.md#8-standing-rules)).
 
 ## Context is not permission to act
 

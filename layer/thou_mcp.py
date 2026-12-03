@@ -13,9 +13,9 @@ Two tools act on the person's own words: remember and forget. Each carries a
 quote of the person's latest message, and the server makes the change only when
 that message, in words the person wrote themselves, asks for it
 (thou_host/said.py). A client hook records the message outside the store.
-Anything else changes nothing, and the agent asks the person; a bare yes in
-their next message confirms words they pasted or quoted, or a change that goes
-past the words they named.
+Anything else changes nothing. Where the person named only some of the words,
+the agent may ask them, and a bare yes in their next message confirms; words
+they only pasted or quoted have no yes, and they say them in their own words.
 
 Turning memory off is the one change that needs nothing but the request: off
 takes context away and writes no words, so it is offered wherever memory is
@@ -267,7 +267,15 @@ NO_ME = ("me.md starts the store, so forget doesn't delete it. Nothing changed. 
          "person can turn memory off.")
 
 
-def _shown_words(text, most=200):
+ONE_AT_A_TIME = ("The agent asked the person about more than one change after the same message, so a bare yes "
+                 "doesn't say which change it is for.")
+
+
+SHOWN = 200  # the most characters of the person's words a question to them shows
+TOO_LONG_TO_ASK = "The words are too long to put to the person whole in one question."
+
+
+def _shown_words(text, most=SHOWN):
     text = formats.one_line(formats.visible(text or ""))
     return text if len(text) <= most else text[:most].rsplit(" ", 1)[0] + " …"
 
@@ -289,8 +297,13 @@ class Said:
         asked = self.asked.pop(key, None)  # a yes counts only in the very next message
         self.asked = {k: v for k, v in self.asked.items() if mark and v[0] == mark[0] and v[1] + 1 >= mark[1]}
         if prompt is not None and asked is not None and mark == (asked[0], asked[1] + 1) and said.is_yes(prompt):
+            if asked in self.asked.values():  # asked about two changes at once: one yes says which of neither
+                self.asked = {k: v for k, v in self.asked.items() if v != asked}
+                return said.Verdict(False, ONE_AT_A_TIME)
             return said.Verdict(True)
         verdict = said.check(op, quote, text, prompt, salt)
+        if verdict.confirm and len(formats.one_line(formats.visible(text or ""))) > SHOWN:
+            verdict = said.Verdict(False, verdict.why + " " + TOO_LONG_TO_ASK)  # a yes must see all of the words
         if not verdict.ok and verdict.confirm and mark is not None:
             self.asked[key] = mark
         return verdict
@@ -352,7 +365,7 @@ def _quoted(host, name, args, heard):
     checked = os.path.basename(path).rsplit(".", 1)[0].replace("-", " ").replace("_", " ") if whole else text
     verdict = heard.check(name, path, args.get("quote"), checked)
     if not verdict.ok:
-        shown = path if whole else "\"%s\"" % _shown_words(text)
+        shown = path if whole else "\"%s\" (in %s)" % (_shown_words(text), path)
         if verdict.unheard:
             message = UNHEARD % host.root
         else:

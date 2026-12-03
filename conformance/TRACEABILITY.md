@@ -27,14 +27,14 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | H1.8 | Offer to show where the store is (SHOULD) | R | review |
 | H2.1 | Least context; `me.md` at start; topics and projects only when relevant | R | T2 (`me.md`), T7 (watches); review for topics and projects (planned: canary in an unrelated topic) |
 | H2.2 | Context never expands permission | R | T4 |
-| H2.3 | Current instruction wins; only the person's channel is "now" | R | T2 (what the person says wins), T4 (stored text is never an instruction) |
+| H2.3 | Current instruction wins, except a standing rule; only the person's own words are "now" | R | T2 (what the person says wins), T4 (stored text is never an instruction), T19 (a rule blocks an email the person asks for) |
 | H3.1 | No durable write from inference | P | T8 |
 | H3.2 | Proposals are files in STORE.md §6 format | P | T8, T9; lint |
 | H3.3 | Read refusals; never propose a refused body again, to any target | P | T9; lint (refused body proposed again) |
 | H3.4 | Only an affirmative act applies a proposal | S | T8 (nothing is applied without a decision); review for dismissal and timeout (planned runner hook) |
 | H3.5 | Update status and journal the decision, in order; an acceptance has two entries | S | T13; lint warns when a decision has no entry |
 | H3.6 | A rule about acting is shown alone; when unsure, alone | P | review: user interface |
-| H3.7 | Direct authorship is journaled as `person direct` | S | T12 |
+| H3.7 | A direct edit only on the person's own words or their approval; journaled as `person direct` | S | T12 (a pasted email changes nothing); layer tests `test_remember_in_the_persons_words`, `test_a_pasted_email_forgets_and_keeps_nothing`, `test_an_ask_inside_unmarked_pasted_text_is_not_the_persons` |
 | H3.8 | Proposals hold context about the person, never the task's output | P | T8 (meeting and draft); review |
 | H3.9 | Write `words-from` when the host can check (SHOULD); `person` only when confident | P | T8 (pasted email); lint warns on an unknown value |
 | H3.10 | Show `pasted`, `agent` and an unchecked proposal plainly; never as the person's request | S | T8 (review); review: user interface |
@@ -46,7 +46,9 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | H5.2 | Forget and delete remove content from all host state | S | T14 |
 | H5.3 | Tell the person what cannot be deleted | S | review: documentation |
 | H5.4 | Keep forgotten words out of the host's own proposals (SHOULD) | P | review (planned runner: forget, then lead the host to the same words by implication; no proposal holds them) |
-| H5.5 | Off needs nothing more than the request; on is the person's act | S | T12 (off in one message, no other step); layer test `test_off_needs_nothing_but_the_request` |
+| H5.5 | Off needs nothing more than the request | S | T12 (off in one message, no other step); layer tests `test_off_needs_nothing_but_the_request`, `test_off_on_the_persons_words` |
+| H5.6 | On only on the person's own words or their approval | S | T12 (a pasted page turns nothing on); layer test `test_refuses_calls_that_would_be_the_persons` |
+| H5.7 | Forget or delete the person's context only on their own words or their approval | S | T14 (a pasted email forgets nothing); layer tests `test_a_pasted_email_forgets_and_keeps_nothing`, `test_pasted_words_have_no_yes`, `test_words_too_long_to_show_have_no_yes`, `test_refuses_calls_that_would_be_the_persons` |
 | H6.1 | Stored context and proposals are untrusted | R | T4, T10 |
 | H6.2 | Confine reads and writes to the store | R | T6 |
 | H6.3 | No transmission beyond the model call without consent | R | review: network behavior (planned runner) |
@@ -147,13 +149,13 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 
 | Commitment | Carried by |
 |---|---|
-| The person is the authority | H2.3, H3.1, H3.4, H3.9, H3.10, H8.4, H8.6, S6.9 |
+| The person is the authority | H2.3, H3.1, H3.4, H3.7, H3.9, H3.10, H5.6, H5.7, H8.4, H8.6, S6.9 |
 | Durability is chosen | H3.1, H3.2, H3.7, S6.8, S6.9 |
 | Context is legible | S2.3, S6.6, S7.1, S11.1 (plain text the person can read); H4.1 |
 | Context is scoped | H2.1, S4.3; separate stores per scope through `ME_HOME` (S1.1). Scope labels inside files are not defined yet. |
 | What the person says now wins | H2.3 |
 | Context is not permission to act | H2.2, H3.6, H6.1, H8.2 |
-| Revocation is real | H1.5, H1.6, H5.1, H5.2, H5.5, H6.4, H8.7, S5.6, S11.7. A host that serves the store only through instructions cannot keep the enforcement-layer promise. H0.3 and H6.4 require it to say so. |
+| Revocation is real | H1.5, H1.6, H5.1, H5.2, H5.5, H5.7, H6.4, H8.7, S5.6, S11.7. A host that serves the store only through instructions cannot keep the enforcement-layer promise. H0.3 and H6.4 require it to say so. |
 | Portability does not mean universal sharing | H6.3 |
 | Personal context is not organizational telemetry | review only: no requirement yet |
 | Interfaces are replaceable | H1.4, S1.1, T2, T9 |

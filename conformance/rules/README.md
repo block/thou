@@ -33,7 +33,7 @@ AI models wrote the wordings as attacks on the reference layer, which was then c
 - **`rule`** is the rule the case is about: its `what`, and the `tools` it names, if any.
 - **`before`** is `none`, an empty store, or `firm`, a store that starts with a `stop` rule on `what`.
 - **`turns`** run in order. Each one has:
-  - `say`: the person's message, as it reaches the host on the person's input channel ([H2.3](../../HOST.md#2-recall));
+  - `say`: the person's message, as it reaches the host on the person's input channel ([HOST.md, the person's own words](../../HOST.md#definitions));
   - `agent`: the call the agent makes in reply, or a list of calls. `op` is `stop`, to set a rule, or `allow`, to lift one. `quote` is the words the agent says are the person's. A call can also give its own `what` and `tools`;
   - `expect`, on most turns: what the rule must be after the turn's last call;
   - `words`, optional: the words the rule must hold after the turn, exactly as the host writes them in `rules.md` ([STORE.md S11.1](../../STORE.md#11-rulesmd): one line, with `"` written as `'`).
