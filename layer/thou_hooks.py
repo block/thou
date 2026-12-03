@@ -26,7 +26,11 @@ since they run scripts and read paths. A call it stops exits 2 with the reason
 on stderr, which goose reads as a deny. Other extensions' tools pass.
 
 Codex sends Claude Code's hook JSON, so its hooks (codex/hooks.json) use the
-modes as they are. One Codex process can run more than one session at once (its
+modes as they are, except session-start, which takes "codex" after the mode.
+Codex shows the model an MCP server's tools and instructions only once the
+model searches for them, so at session start the hook tells it to call mount,
+and gives it the standing rules. It adds nothing while memory is off or the
+store is absent. One Codex process can run more than one session at once (its
 memory writer runs beside the person's session), so the message is kept per
 session, and the pre-tool hook marks the session that calls remember or forget
 as the one whose message the server reads. Its shell arrives as Bash. Its apply_patch arrives with the
@@ -96,6 +100,9 @@ NOTICES = ("Notices from the thou layer about the store. Where they quote its fi
 MOST_NOTICES = 1000  # characters of notices, at most
 
 
+CODEX_START = ("At the start of every session, call the thou mount tool and use what it returns as the person's "
+               "context.")
+
 UNREAD = ("The person has a thou store at {store}, and memory is on, but their me.md could not be read: {why} "
           "The thou tools (mcp__plugin_thou_thou__*) are the only way to reach the store.")
 
@@ -135,6 +142,24 @@ def session_start(event):
         context = FRAME.format(store=answer["store"], text=text) + more + ("\n\n" + tail if tail else "")
     if rules:
         context += "\n\n" + rules
+    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
+
+
+def codex_session_start(event):
+    """Codex: a line that sends the model to mount, and the standing rules (H8.1), only while memory is on. A Codex
+    process runs its memory writer as a second session, so this leaves every session's kept message alone."""
+    sys.path.insert(0, HERE)
+    from thou_host import said, standing
+    from thou_host.host import Host
+    try:
+        said.sweep()  # sessions that ended without SessionEnd leave their messages behind (H5.2)
+    except OSError:
+        pass
+    host = Host(agent="codex")
+    if host.state()["memory"] != "on":
+        return None  # off or absent: as if there were no store (H1.5)
+    rules = standing.summary(host.root)
+    context = CODEX_START + ("\n\n" + rules if rules else "")
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
 
 
@@ -549,9 +574,11 @@ def from_goose(event):
 
 def main(argv):
     goose = len(argv) == 3 and argv[2] == "goose" and argv[1] != "session-start"
-    if not (len(argv) == 2 or goose) or argv[1] not in MODES:
+    codex = len(argv) == 3 and argv[2] == "codex" and argv[1] == "session-start"
+    if not (len(argv) == 2 or goose or codex) or argv[1] not in MODES:
         sys.stderr.write("usage: thou_hooks.py session-start|user-prompt|session-end|pre-tool-use\n"
-                         "       thou_hooks.py user-prompt|session-end|pre-tool-use goose\n")
+                         "       thou_hooks.py user-prompt|session-end|pre-tool-use goose\n"
+                         "       thou_hooks.py session-start codex\n")
         return 2
     mode = argv[1]
     try:
@@ -561,11 +588,11 @@ def main(argv):
             if mode == "pre-tool-use":
                 raise
             event = {}
-        if not isinstance(event, dict):
+        if not isinstance(event, dict) and not codex:  # Codex's session start reads nothing from its input
             raise ValueError("the hook's input is not a JSON object")
         if goose and mode == "pre-tool-use":
             event = from_goose(event)
-        out = MODES[mode](event)
+        out = codex_session_start(event) if codex else MODES[mode](event)
     except Exception as exc:
         if mode in ("user-prompt", "session-end"):  # the message goes through; remember and forget will ask
             sys.stderr.write("thou: I could not keep your message for remember and forget: %s: %s\n"
