@@ -376,7 +376,7 @@ def _quoted(host, name, args, heard):
         answer["receipt"] = (RECEIPT_SAVED if answer.get("journal") else RECEIPT_ALREADY) % _shown_words(text)
         return answer
     kept = []
-    answer = host.forget(path, text, kept=kept)
+    answer = host.forget(path, text, kept=kept, named=args.get("quote"))
     item = answer.pop("forgotten", None)
     if item and not whole:
         heard.forgot.append((item, path, heard.mark))
