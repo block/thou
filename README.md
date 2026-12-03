@@ -193,6 +193,7 @@ Every protocol document listed below starts with a status line. There are three 
 
 - The [thou-lint](./tools/README.md) tool checks that a store follows [STORE.md](./STORE.md). It checks files, not host behavior.
 - The [thou layer](./layer/README.md) serves your store in Claude Code, goose, and Codex, with the rules kept in code.
+- The [Field reference interface](./field/README.md) draws a validated briefing (`thou-field-briefing/1`) in a standalone local page or a customizable host such as [Thou for Buzz](./layer/buzz/README.md) (experimental Layer 4 surface, not a conformance claim).
 
 ## Status, and how to help
 

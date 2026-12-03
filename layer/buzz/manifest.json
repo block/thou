@@ -1,0 +1,16 @@
+{
+  "id": "org.block.thou",
+  "name": "Thou",
+  "apiVersion": 1,
+  "description": "Review a public thou store and request a bounded briefing in Buzz.",
+  "host": {
+    "commands": [
+      { "id": "thou-status", "program": "python3", "args": ["-I", "__THOU_COMMAND_PATH__", "status"], "maxInputBytes": 65536, "maxOutputBytes": 1048576 },
+      { "id": "thou-context", "program": "python3", "args": ["-I", "__THOU_COMMAND_PATH__", "context"], "maxInputBytes": 65536, "maxOutputBytes": 1048576 },
+      { "id": "thou-pending", "program": "python3", "args": ["-I", "__THOU_COMMAND_PATH__", "pending"], "maxInputBytes": 65536, "maxOutputBytes": 1048576 },
+      { "id": "thou-decide", "program": "python3", "args": ["-I", "__THOU_COMMAND_PATH__", "decide"], "maxInputBytes": 65536, "maxOutputBytes": 1048576 },
+      { "id": "thou-start", "program": "python3", "args": ["-I", "__THOU_COMMAND_PATH__", "start"], "maxInputBytes": 65536, "maxOutputBytes": 1048576 },
+      { "id": "thou-policy", "program": "python3", "args": ["-I", "__THOU_COMMAND_PATH__", "policy"], "maxInputBytes": 65536, "maxOutputBytes": 1048576 }
+    ]
+  }
+}

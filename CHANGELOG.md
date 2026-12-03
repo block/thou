@@ -33,6 +33,7 @@ To publish a release:
 
 ### For hosts
 
+- `field/` and `layer/buzz/`: added a non-normative Layer 4 reference Field surface (`thou-field-briefing/1` -> `thou-field-frame/1`), standalone local HTML builder, local-folder Buzz host adapter, and Experiment 0011 (not a protocol change and not a claim of conformance). `field/DESIGN.md` sets out Field's key and interaction rules for hosts that build on it.
 - `layer/` is a host at the Steward level that keeps the rules in code: the off switch, the store's edges, proposals, refusals, the lock and the journal. Its MCP server marks the tools that act on the person's say-so as needing the person's approval on every call, and `decide` names the proposal's target and words so the approval shows them. It makes no conformance claim.
 - `layer/`: `remember` and `forget` rest on the person's own words, as a direct edit ([HOST.md H3.7](./HOST.md#3-writing)). A `UserPromptSubmit` hook keeps the person's latest message outside the store, and the server checks each call's `quote` against the words the person wrote themselves (`layer/thou_host/said.py`). `start`, `decide`, `edit` and `policy` keep the approval prompt.
 - `layer/goose/`: the layer's hooks as a goose plugin, for goose 1.60.1 or later. goose's prompt hook gives the server the person's messages, so `remember` and `forget` work there, and its pre-tool hook stops goose's developer and computer controller tools at the store's edge, as it stops Claude Code's (`thou_hooks.py <mode> goose`).

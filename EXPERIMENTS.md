@@ -105,6 +105,7 @@ Every experiment must identify:
 - [0006 — Verify disablement, forgetting, and deletion](./experiments/0006-verify-revocation.md)
 - [0009 — Serve one store from two hosts](./experiments/0009-serve-one-store-from-two-hosts.md)
 - [0010 — Produce a person-shaped briefing](./experiments/0010-produce-a-person-shaped-briefing.md)
+- [0011 — See the pull in a field](./experiments/0011-see-the-pull-in-a-field.md)
 - [0012 — Keep a stated boundary in a fresh session](./experiments/0012-keep-a-boundary-in-a-fresh-session.md)
 
 Numbers are identifiers, not a sequence. Gaps are expected.
