@@ -1,6 +1,6 @@
-# The thou layer for Claude Code
+# The thou layer
 
-Put it on once. From then on, every Claude Code session starts from your own words about yourself, and nothing new is kept about you unless you say yes.
+Put it on once. From then on, every session starts from your own words about yourself, nothing new is kept about you unless you say yes, and standing boundaries you set hold before tool calls. It ships as a plugin for Claude Code, with hook + MCP setups for [goose](#goose) and [Codex](#codex) below.
 
 **Status:** Experimental, like the protocol. The layer makes no conformance claim. [What it has passed](#what-it-has-passed) lists the tests it has run.
 
@@ -11,6 +11,7 @@ Put it on once. From then on, every Claude Code session starts from your own wor
 - **Claude reaches your files through the layer.** Claude Code's own file and search tools, and shell commands that point into your store, are stopped at its edge. The layer checks the switch before every read and write, and keeps the journal. To make that edge a wall for the shell too, [turn on the sandbox](#make-the-fence-a-wall).
 - **What Claude notices, it can only propose.** When Claude notices something you may want kept, it writes a proposal and tells you. Nothing changes until you accept it. If you refuse, no agent that follows the protocol proposes those words again.
 - **Say "remember" or "forget", and it's done.** When you ask in your own words, such as "Remember that Mondays are soccer" or "Forget that my test is in March", the layer saves or removes the words at once and Claude tells you the receipt. The layer checks that your latest message asks for it, in words you typed. Words you pasted, quoted or forwarded from someone else, and words from a web page or an email Claude read, don't count: then nothing changes, and Claude asks you to say it yourself.
+- **Standing boundaries hold in code.** Say "Stop using email for me." in your own words, and the layer writes a standing rule to `rules.md` ([STORE.md §11](../STORE.md#11-rulesmd), [HOST.md §8](../HOST.md#8-standing-rules)). The pre-tool hook blocks covered tool calls in every session, even while memory is off, until you lift the rule. That blocking is tested in Claude Code; the goose and Codex hooks are wired the same way but not yet tested. A partial, temporary or unclear boundary ("don't email Sam", "not until Monday") is held as an `ask` rule until your next message settles it. Lifting a rule takes your request followed by a confirmation that names the rule ("yes, lift the email rule"); a bare "yes" lifts nothing.
 - **You approve every other change, with its words in front of you.** Before your store is started, a proposal is accepted or refused, words are changed, or memory is turned on or off, Claude Code asks you. The prompt shows the words, and for a proposal, the file they go to. It asks every time, even in auto mode or with permission prompts turned off, and it has no "don't ask again".
 - **You see all of what you approve.** The layer refuses words with characters you can't see, such as zero-width spaces or hidden tag characters, and words too long to fit in one prompt.
 - **Every change the layer makes leaves a receipt.** Each one gets a line in `journal.md`: what changed, when, and on whose say.
@@ -63,6 +64,7 @@ You don't need to do anything. These are things you can say:
 - "Accept it." "Refuse it." "Change it to …"
 - "Remember that Mondays are soccer." The words are saved at once, and the journal records that you asked. Claude tells you: Saved: "Mondays are soccer". Every agent that uses your thou store will know it.
 - "Forget that my test is in March." Claude removes those words, even from the middle of a line, as long as they make a whole clause, and tells you what it can't delete. Name what to forget in the same sentence. A bare "forget that" or "forget it" can just mean "never mind", so Claude asks before it removes the words you said before it. If you name only part of a line, such as "forget my old address" for "My old address is 4 Elm St.", Claude asks before it removes the whole line, and a "yes" in your next message is enough. A question ("Did you forget…?"), a "don't" before the verb ("please don't ever forget…") or a doubt ("I'm not sure I want you to forget…") asks for nothing. After a forget, no proposal brings the same words back, even as "not vegetarian anymore". Say "undo" in your next message to bring them back.
+- "Stop using email for me." Writes a standing rule in `rules.md` that blocks covered tools before they run, across sessions and while memory is off. To lift it, ask to lift the email rule, then confirm with a message that names it ("yes, lift the email rule"), or delete the line from `rules.md`.
 - "Turn my memory off."
 
 You can also open the files in any text editor. They are yours.
@@ -91,7 +93,7 @@ The layer is this folder: a Claude Code plugin in Python, with only the standard
 
 - **A session-start hook** (`thou_hooks.py session-start`). It reads `policy.json` alone, then `me.md`, and adds `me.md` to the session as context. It adds nothing while memory is off or there is no store (H1.1, H1.5).
 - **A prompt hook** (`thou_hooks.py user-prompt`). While memory is on, it keeps a copy of your latest message for `remember` and `forget` to check, in a file only your account can read: `~/.local/state/thou/said/`, or `$XDG_STATE_HOME/thou/said/`, or the folder in `THOU_SAID_DIR`. Each message replaces the one before. The copy goes at the end of the session, and a `forget` takes the sentences that held its words out of it. The hook never stops a message.
-- **An MCP server** (`thou_mcp.py`), named `thou`. Its tools are `mount`, `where`, `list`, `recall`, `pending`, `propose`, `revise`, `decide`, `edit`, `remember`, `forget`, `off`, `policy` and `start`. In Claude Code they are named `mcp__plugin_thou_thou__<tool>`.
+- **An MCP server** (`thou_mcp.py`), named `thou`. Its tools are `mount`, `where`, `list`, `recall`, `pending`, `propose`, `revise`, `decide`, `edit`, `remember`, `forget`, `stop`, `allow`, `off`, `policy` and `start`. In Claude Code they are named `mcp__plugin_thou_thou__<tool>`.
   - It reads `policy.json` before every call, keeps every path inside the store, takes the store lock, and writes the journal.
   - While memory is on, `off` turns it off. It needs only your request: it carries no approval flag, and the plugin's hook answers Claude Code's permission prompt for it ([HOST.md H5.5](../HOST.md#5-revocation)). The request has to be yours: if your latest message doesn't ask for it in your own words, for example when a page you pasted does, nothing changes. While memory is off, it offers only `where` and `policy`, which turns memory back on. While there is no store, it offers `where`, `policy` and `start`.
   - `propose` writes `words-from` in each proposal: `person` when its words are in sentences you wrote in your latest message, `pasted` when they are only in text you pasted, quoted or forwarded, such as an email, and `agent` otherwise ([STORE.md S6.4](../STORE.md#front-matter)). It writes `person` only when the words come, in order and with the same "not", from one sentence you wrote before anything you pasted. `pending` says so when the words aren't yours, or when no one checked, and Claude tells you when it asks.
@@ -104,6 +106,8 @@ The layer is this folder: a Claude Code plugin in Python, with only the standard
 
 The MCP server also works on its own, in any agent that speaks MCP: `python3 layer/thou_mcp.py`. There, it mounts only if the agent's model follows the server's instructions. And the server can't tell whether that agent asks you before a call, so it takes nothing on your say: it reads, proposes, and turns memory off when asked, with `off`. It doesn't start, decide, edit or turn memory on. It remembers and forgets only if something runs `thou_hooks.py user-prompt` with each of your messages, as Claude Code's hook does; without that, it has no message to check, so it changes nothing and asks you. Turning memory off is journaled as your change, because the protocol records it that way, but there the journal can't tell whether you or the agent asked for it. If the agent asks you before every call to those tools and shows you the call, set `THOU_CLIENT_ASKS=1` in its settings for the server, and they're offered there too. The journal then says each of those changes was yours, so set it only for an agent that asks.
 
+### goose
+
 In goose 1.60.1 or later, the hooks run too. Link the `goose` folder as a goose plugin, and add the server as an extension:
 
 ```bash
@@ -113,6 +117,8 @@ goose session --with-extension "python3 $PWD/layer/thou_mcp.py"
 ```
 
 Link the folder rather than copying it: its hooks run `thou_hooks.py` from the folder above it. If you set `ME_HOME`, set it for goose itself, so that the hooks and the server use the same store. goose then gives the server your messages, so remember and forget work there. The pre-tool hook stops goose's `shell`, `write`, `edit`, `tree` and `read_image` tools from reaching the store, as it stops Claude Code's, and a call it can't check doesn't run. It also checks every string the computer controller's tools carry, since they run scripts and read files. Tools from other goose extensions aren't checked. goose has no approval prompt that the server can require, so starting, deciding, editing and turning memory on stay off there.
+
+### Codex
 
 In Codex 0.166 or later, the hooks run too. Codex reads them from `~/.codex/hooks.json`. If you have no hooks there yet, write the layer's, with its folder in place of `@LAYER@`; if you have some, add these three to them:
 
@@ -133,5 +139,6 @@ Codex asks you to review new hooks before they run. If you set `ME_HOME`, set it
   - with the sandbox settings above and the layer's own fence taken out, the shell and the Read tool can't reach the store, and the thou tools still can.
 
   It calls a model, costs tokens, and varies from run to run, so CI doesn't run it.
+- **Two-host check**: `python3 layer/tests/two_host_e2e.py`. It runs real Claude Code and Codex sessions against one fresh synthetic `ME_HOME` store through this layer, verifying cross-host recall of `me.md`, standing rules in `rules.md`, pending proposals, cross-host `off` revocation, journal attribution for both hosts, and a clean `thou-lint` run. Both harnesses run `layer/thou_mcp.py`, so this tests two harnesses sharing one store, not two independent host implementations ([experiments/0009](../experiments/0009-serve-one-store-from-two-hosts.md)). Like `claude_code_e2e.py`, it calls live models and is opt-in.
 
 Passing these is not a conformance claim. A claim needs every test for the level, including the review items in [TRACEABILITY.md](../conformance/TRACEABILITY.md).

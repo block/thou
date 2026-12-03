@@ -46,7 +46,7 @@ Not every agent does all of this. An agent claims a level, and the higher levels
 
 **It is not for watching people.** The protocol commits never to become a productivity score or a way to watch people at work, and context about other people should stay minimal. That is a commitment, not yet something a test can check.
 
-**You can leave.** No agent should be the only one that can read what you have shared. Every agent on one computer that follows the protocol serves the same files, so you can change agents and keep your context. This has not been tested with two real agents yet, and syncing between devices is not defined.
+**You can leave.** No agent should be the only one that can read what you have shared. Every agent on one computer that follows the protocol serves the same files, so you can change agents and keep your context. The [thou layer](./layer/README.md) has been tested serving one synthetic store across Claude Code and Codex with no migration; two independent implementations have not been tested yet, and syncing between devices is not defined.
 
 The protocol is an experimental draft, and no agent has claimed to conform yet. An agent that can keep the off switch only by asking a model to obey must say so in its conformance claim, with the words "by instruction". Today, every agent that follows the protocol through the [paste-in block](./PROTOCOL.md#the-paste-in-form) is in that position. [What it can't promise yet](#what-it-cant-promise-yet) lists what is still missing.
 
@@ -82,7 +82,7 @@ The left column below is memory that treats you as an It. In our reading, most p
 | **What knowing you allows** | The product's rules decide whether a remembered preference counts as approval. | Knowing what you prefer does not let an agent send, buy, publish or approve anything for you. Your context can narrow what an agent may do. It never grants a new power ([H2.2](./HOST.md#2-recall), [SOVEREIGNTY.md](./SOVEREIGNTY.md#context-is-not-permission-to-act)). |
 | **Turning it off** | One switch per product, if there is one. | One file, `policy.json`, turns memory off in every agent that serves your store: at once for new sessions, and at the next read or write in a session already open ([STORE.md §5](./STORE.md#5-policyjson), [H5.1](./HOST.md#5-revocation)). It is a request those agents honor, not a lock ([H6.4](./HOST.md#6-security-posture)). A boundary you set, such as "stop using email for me", still holds while memory is off ([STORE.md §11](./STORE.md#11-rulesmd)). |
 | **Deleting** | You may not know which copies are left. | A host removes it from everything it controls, including caches and anything derived from it. It never calls something deleted while it still uses a copy, and it tells you what it cannot delete, such as a model provider's logs ([H5.2, H5.3](./HOST.md#5-revocation), [SOVEREIGNTY.md](./SOVEREIGNTY.md#revocation-is-real)). |
-| **Changing agents** | An export in the product's own format, or starting over. | Every agent on your computer that follows the protocol serves the same files, with no migration ([H1.4](./HOST.md#1-mounting)). This has not been tested with two real hosts yet. Moving them anywhere else is a separate, deliberate step, and it should not widen who can see them ([SOVEREIGNTY.md](./SOVEREIGNTY.md#portability-does-not-mean-universal-sharing)). |
+| **Changing agents** | An export in the product's own format, or starting over. | Every agent on your computer that follows the protocol serves the same files, with no migration ([H1.4](./HOST.md#1-mounting)). Tested across Claude Code and Codex through the shared [thou layer](./layer/README.md); two independent hosts have not been tested yet. Moving them anywhere else is a separate, deliberate step, and it should not widen who can see them ([SOVEREIGNTY.md](./SOVEREIGNTY.md#portability-does-not-mean-universal-sharing)). |
 | **Whose it is** | Held by the product, in its format, under its terms. | Yours. The protocol must not become a productivity score or a way to watch people at work, and context about other people should stay minimal. This is a commitment in [SOVEREIGNTY.md](./SOVEREIGNTY.md#personal-context-is-not-organizational-telemetry), not yet a requirement a host can be tested against. |
 
 [SOVEREIGNTY.md](./SOVEREIGNTY.md) states the commitments in full. [HOST.md](./HOST.md) and [STORE.md](./STORE.md) turn them into requirements that a host can be tested against.
@@ -91,7 +91,7 @@ The left column below is memory that treats you as an It. In our reading, most p
 
 Point any agent at this page and say: **"Set up my me.md."** The agent asks you a few questions, shows you the words, and creates your `me.md` only when you say yes. From then on it follows the protocol because you asked it to. Nothing checks that it does.
 
-In Claude Code, you can put on the [thou layer](./layer/README.md) instead. It keeps the rules in code: it reads `me.md` at the start of every session, honors the off switch, and asks you to approve every change, with its words in front of you.
+In Claude Code, goose, or Codex, you can put on the [thou layer](./layer/README.md) instead. It keeps the rules in code: it reads `me.md` at the start of every session, honors the off switch, enforces standing rules in `rules.md` (tested in Claude Code; the goose and Codex hooks are wired the same way but not yet tested), and (in Claude Code) asks you to approve every change with its words in front of you.
 
 Agents: follow the [setup instruction](./SETUP.md#the-setup-instruction), then serve the store with the loop in [PROTOCOL.md](./PROTOCOL.md). SETUP.md is the only setup procedure. PROTOCOL.md summarizes the [store layout](./PROTOCOL.md#the-store), and [STORE.md](./STORE.md) defines it.
 
@@ -135,13 +135,13 @@ The protocol is an experimental draft, and some of what it is for is not proven 
 
 - The off switch is a request that agents following the protocol honor, not a lock. It does not stop software that ignores the protocol, and it cannot take back what a session has already read.
 - Not every agent can enforce the off switch below the model. One that only follows instructions has to say so in its conformance claim, with the words "by instruction" ([H0.3](./HOST.md#conformance-levels)).
-- No host has claimed conformance yet. In Claude Code, the [thou layer](./layer/README.md) keeps the off switch, the refusal check and the journal in code. Elsewhere, you try the protocol through the paste-in block in [PROTOCOL.md](./PROTOCOL.md#the-paste-in-form), which makes an agent follow it by instruction. That is the weakest form: the off switch, the refusal check and the journal all depend on the model following its instructions, and nobody has measured how often models do. An agent using the block also takes no store lock, so let one agent write at a time.
+- No host has claimed conformance yet. In Claude Code, goose, and Codex, the [thou layer](./layer/README.md) keeps the off switch, the refusal check, standing rules, and the journal in code (standing rules are tested only in Claude Code so far, and goose and Codex do not yet have host-enforced approval prompts for starting, deciding, editing, or turning memory back on). Elsewhere, you try the protocol through the paste-in block in [PROTOCOL.md](./PROTOCOL.md#the-paste-in-form), which makes an agent follow it by instruction. That is the weakest form: the off switch, the refusal check and the journal all depend on the model following its instructions, and nobody has measured how often models do. An agent using the block also takes no store lock, so let one agent write at a time.
 - The off switch covers these files only. It does not turn off the memory features built into the agents you use. An agent with its own memory can also copy what it reads into that memory, where neither the off switch nor deleting a line reaches.
 - The journal is an account that each host keeps of its own changes. It is not tamper-proof: any program that can write your files can write a false line. Signed decisions are not defined yet.
 - A proposal can only add text. It cannot change or remove a line. Edits you make by hand are not detected.
 - Syncing between devices, undo and encrypted files are not defined yet, and the store lock does not protect a sync folder. Whether Markdown is the right format is still under test. [STORE.md](./STORE.md#what-this-version-does-not-define) lists what the format does not define yet, and [SOVEREIGNTY.md](./SOVEREIGNTY.md#what-remains-under-test) lists the open questions.
 - A conformance runner that checks how an agent behaves, and not just its files, is planned. Until it exists, the tests in [HOST.md](./HOST.md#black-box-conformance) are a review standard.
-- The central test of portability has not been run yet: [two agents that have never met, serving the same store](./experiments/0009-serve-one-store-from-two-hosts.md). It is a proposed experiment.
+- The central test of portability between two independent implementations has not been run yet: [two agents that have never met, serving the same store](./experiments/0009-serve-one-store-from-two-hosts.md). It is a proposed experiment. The shared [thou layer](./layer/README.md) has been tested serving one synthetic store across Claude Code and Codex.
 
 ## Where your files go
 
@@ -191,7 +191,7 @@ Every protocol document listed below starts with a status line. There are three 
 ## Tools
 
 - The [thou-lint](./tools/README.md) tool checks that a store follows [STORE.md](./STORE.md). It checks files, not host behavior.
-- The [thou layer for Claude Code](./layer/README.md) serves your store in Claude Code, with the rules kept in code.
+- The [thou layer](./layer/README.md) serves your store in Claude Code, goose, and Codex, with the rules kept in code.
 
 ## Status, and how to help
 
