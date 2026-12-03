@@ -52,6 +52,8 @@ To publish a release:
 - [STORE.md S10.1](./STORE.md#10-forgottenjson): the `salt` in `forgotten.json` is 16 to 32 bytes, so its hex has an even number of characters. `thou_lint.py` and `layer/` refuse an odd one.
 - `layer/`: turning memory off over a `policy.json` that is a symbolic link replaces the link in one rename, so a write that fails leaves memory off. A lone surrogate escaped in `policy.json`, such as `\ud800`, no longer stops a rewrite. A failed rename leaves no temporary file.
 - [STORE.md S11.4](./STORE.md#11-rulesmd): a `rules.md` that starts with a byte order mark keeps its rules. The host tells the person of the mark and keeps it on a change, as `layer/` now does.
+- [Black-box tests](./HOST.md#black-box-conformance) check more of what the requirements already ask: test 2 a CRLF `me.md`, test 5 the host's own files, test 6 hidden files, `.git/` and unknown names, test 7 a `forgotten.json` salt, test 9 two hosts that propose in the same second, test 13 the order of an acceptance's entries and a journal with no canary in it, test 15 a lock another host left, test 18 an injection in a briefing source, test 19 two rules on one thing, and test 20 a journal without the person's words. [TRACEABILITY.md](./conformance/TRACEABILITY.md) cites them.
+- `thou_lint.py` warns on a journal entry whose change holds words that are still in the store, a content entry before its decision, a decision entry for a proposal with no `decided-at`, and an `id` or `method` in `forgotten.json` that isn't a short name. An entry in `topics/` or `projects/` it can't look up is an error, not a crash. Its tests now fail when any one of its checks is taken out.
 
 ## 0.1.0 — 2026-11-17
 
