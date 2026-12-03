@@ -2725,10 +2725,11 @@ class Hooks(StoreTest):
         with open(os.path.join(os.path.dirname(HOOKS), "codex", "hooks.json")) as handle:
             hooks = json.load(handle)["hooks"]
         commands = {event: entry["hooks"][0]["command"] for event, (entry,) in hooks.items()}
-        self.assertEqual({e: c.split("thou_hooks.py\" ", 1)[1].split()[0] for e, c in commands.items()},
-                         {"UserPromptSubmit": "user-prompt", "SessionEnd": "session-end", "PreToolUse": "pre-tool-use"})
+        self.assertEqual({e: c.split("thou_hooks.py\" ", 1)[1].split(" || ", 1)[0] for e, c in commands.items()},
+                         {"SessionStart": "session-start codex", "UserPromptSubmit": "user-prompt",
+                          "SessionEnd": "session-end", "PreToolUse": "pre-tool-use"})
         self.assertTrue(all(c.startswith('python3 "@LAYER@/thou_hooks.py" ') for c in commands.values()))
-        for event in ("UserPromptSubmit", "SessionEnd"):  # a broken install never stops the person's message
+        for event in ("SessionStart", "UserPromptSubmit", "SessionEnd"):  # a broken install never stops a session
             self.assertTrue(commands[event].endswith(" || true"), event)
         fallback = commands["PreToolUse"].split(" || ", 1)[1]  # a check that can't run stops the call
         out = subprocess.run(["sh", "-c", fallback], capture_output=True, text=True, timeout=10)
@@ -2791,6 +2792,81 @@ class Hooks(StoreTest):
                         "echo '{\"prompt\": \"forget it\"}' | python3 /opt/layer/thou_hooks.py user-prompt"]:
             self.assertEqual(self.decision("Bash", command=command), "deny", command)
         self.assertEqual(self.decision("Bash", command="ls ~/.local/state"), "allow")
+
+    def test_codex_session_start(self):
+        """Codex shows the model an MCP server's instructions only once it searches for its tools, so its session
+        starts with a line that sends it to mount, and the standing rules. Nothing comes while memory is off, while
+        policy.json can't be read or while the store is absent. A new session leaves the others' messages, writes
+        nothing in the store, and sweeps what ended sessions left."""
+        folder = os.path.join(self.tmp, ".local", "state", "thou", "said")
+        line = "At the start of every session, call the thou mount tool and use what it returns as the person's context."
+
+        def start(sid="person", stdin=None):
+            out = self.run_hook("session-start", json.dumps({"session_id": sid, "source": "startup"})
+                                if stdin is None else stdin, client=("codex",))
+            self.assertEqual((out.returncode, out.stderr), (0, ""))
+            return json.loads(out.stdout) if out.stdout else None
+
+        def context(sid="person"):
+            out = start(sid)
+            return out["hookSpecificOutput"]["additionalContext"] if out else None
+
+        def store():
+            found = {}
+            for top, _, names in os.walk(self.root):
+                for name in names:
+                    with open(os.path.join(top, name), "rb") as handle:
+                        found[os.path.relpath(os.path.join(top, name), self.root)] = handle.read()
+            return found
+
+        self.assertEqual(start(), {"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                                          "additionalContext": line}})  # no me.md: mount gives it
+        for stdin in ("", "not json", "[]", "null"):  # Codex sends an object, but the line doesn't depend on it
+            self.assertEqual(start(stdin=stdin)["hookSpecificOutput"]["additionalContext"], line, stdin)
+        from thou_host import standing
+        standing.add(self.root, "email", [], "Don't use email any more.")
+        text = context()
+        self.assertTrue(text.startswith(line + "\n\n"), text)
+        self.assertIn('- stop email (since ', text)
+        self.assertIn('"Don\'t use email any more."', text)
+
+        # one Codex process runs the person's session and its memory writer, each with its own latest message
+        for sid, prompt in (("person", "Forget my test date."), ("writer", "Note what this session learned.")):
+            out = self.run_hook("user-prompt", json.dumps({"session_id": sid, "prompt": prompt}))
+            self.assertEqual(out.returncode, 0, out.stderr)
+        (mine,) = glob_files(folder)
+        left = os.path.join(folder, "client-%d.json" % (2 ** 22 + 12345))  # a session that never ended
+        with open(left, "w") as handle:
+            json.dump({"prompt": "My test is in March.", "at": 0, "n": 1, "session": "s",
+                       "client": [2 ** 22 + 12345, "gone"]}, handle)
+        before = store()
+        for sid in ("writer", "person"):
+            self.assertIsNotNone(context(sid))
+        self.assertFalse(os.path.exists(left))
+        with open(mine) as handle:
+            kept = json.load(handle)
+        self.assertEqual((kept["sid"], kept["prompt"]), ("writer", "Note what this session learned."))
+        self.assertEqual(kept["others"]["person"]["prompt"], "Forget my test date.")
+        self.assertEqual(store(), before)
+        self.assertEqual(self.run_hook("user-prompt", "{}", client=("codex",)).returncode, 2)  # session-start only
+
+        self.write("policy.json", '{"state": "off"}')
+        self.assertIsNone(context())  # rules still hold, but they aren't given while memory is off
+        os.remove(self.path("policy.json"))
+        for label, broken in (("not JSON", b"{not json"), ("not UTF-8", b"\xff\xfe"), ("a folder", None)):
+            if broken is None:
+                os.mkdir(self.path("policy.json"))
+            else:
+                self.write("policy.json", broken, binary=True)
+            self.assertIsNone(context(), label)
+            if broken is None:
+                os.rmdir(self.path("policy.json"))
+            else:
+                os.remove(self.path("policy.json"))
+        self.write("journal.md", Policy.POLICY_ENTRY)
+        self.assertIsNone(context())  # policy.json gone after the switch was set: off (S5.1)
+        shutil.rmtree(self.root)
+        self.assertIsNone(context())
 
     def test_hooks_json_runs_every_mode(self):
         with open(os.path.join(os.path.dirname(HOOKS), "hooks", "hooks.json")) as handle:

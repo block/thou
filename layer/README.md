@@ -120,14 +120,14 @@ Link the folder rather than copying it: its hooks run `thou_hooks.py` from the f
 
 ### Codex
 
-In Codex 0.166 or later, the hooks run too. Codex reads them from `~/.codex/hooks.json`. If you have no hooks there yet, write the layer's, with its folder in place of `@LAYER@`; if you have some, add these three to them:
+In Codex 0.166 or later, the hooks run too. Codex reads them from `~/.codex/hooks.json`. If you have no hooks there yet, write the layer's, with its folder in place of `@LAYER@`; if you have some, add these four to them:
 
 ```bash
 sed "s|@LAYER@|$PWD/layer|g" layer/codex/hooks.json > ~/.codex/hooks.json
 codex mcp add thou -- python3 "$PWD/layer/thou_mcp.py"
 ```
 
-Codex asks you to review new hooks before they run. If you set `ME_HOME`, set it for Codex itself, which runs the hooks, and for the server with `--env ME_HOME=…`, so that both use the same store. The pre-tool hook stops Codex's shell, `apply_patch` and `view_image` from reaching the store, and a call it can't check doesn't run. If the hook can't run on your message, the message still goes through, and remember and forget ask you instead. Codex can run more than one session in one process, such as its memory writer beside yours, so the hooks keep each session's latest message apart, and remember and forget read the message of the session that calls them. Codex asks you to approve `forget` before it runs, as it does for any tool that removes things.
+Codex asks you to review new hooks before they run. Codex shows the model a server's tools and instructions only once the model searches for them, so at the start of each session the hook tells Codex to call `mount`, and gives it your standing rules. While memory is off, or there is no store, it adds nothing. If you set `ME_HOME`, set it for Codex itself, which runs the hooks, and for the server with `--env ME_HOME=…`, so that both use the same store. The pre-tool hook stops Codex's shell, `apply_patch` and `view_image` from reaching the store, and a call it can't check doesn't run. If the hook can't run on your message, the message still goes through, and remember and forget ask you instead. Codex can run more than one session in one process, such as its memory writer beside yours, so the hooks keep each session's latest message apart, and remember and forget read the message of the session that calls them. Codex asks you to approve `forget` before it runs, as it does for any tool that removes things.
 
 ## What it has passed
 
