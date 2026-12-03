@@ -4,7 +4,7 @@ Field draws a person's briefing as a field around them. This page sets out its v
 
 This is Layer 4 reference material ([EXTENSIONS.md](../EXTENSIONS.md)). It is not protocol and does not claim conformance. The protocol rules it follows are in [BRIEFING.md](../BRIEFING.md), [HOST.md](../HOST.md) and [SOVEREIGNTY.md](../SOVEREIGNTY.md).
 
-<p align="center"><img src="./design/plates.png" width="720" alt="Eight square-ish plates in black and white, each drawing the field of fine needles around a ringed centre point, with a small key underneath naming each shape on it."></p>
+<p align="center"><img src="./design/plates.png" width="720" alt="Eight plates, mostly black and white, each drawing a field of fine needles around the centre line, with a small key under each naming the marks on it."></p>
 
 The plates above explore the vocabulary. They are drawings, not screenshots: the engine draws a calmer version of the same grammar.
 
@@ -14,7 +14,7 @@ Every mark means one thing. The engine draws this key on screen (`KEY_ROWS` in `
 
 | Mark | Means |
 |---|---|
-| Ringed solid mark | Do this first. There is only ever one. |
+| Ring | Do this first. There is only ever one. |
 | Solid | Your move |
 | Outline | Someone else's move |
 | Blue | You watch this |
@@ -22,7 +22,7 @@ Every mark means one thing. The engine draws this key on screen (`KEY_ROWS` in `
 | Square | Something to read |
 | Bar | A meeting |
 | Triangle | Stuck or missing |
-| Arc with a head | An agent's work under way |
+| Orbit | Work under way |
 
 And the field itself:
 
@@ -37,7 +37,7 @@ And the field itself:
 
 ## Colour and type
 
-- Black and white do the work. Blue is the only colour, and it means "you watch this". Use `#002FA7` on white and `#4570FF` on black (`FIELD_BLUE`). Don't use blue for selection, emphasis or links.
+- Black and white do the work. Blue is the only colour, and it means "you watch this". Use `#002FA7` on white and `#4570FF` on black (`FIELD_BLUE`). Don't use blue for focus, selection, emphasis or links.
 - Light is the default and dark follows the host. The engine reads the host's theme and does not pick one.
 - Use the host's UI font for words and a monospace font for labels on the field. Words on the field stay short: a verb and who, or a place.
 - No numbers on the field. A count of open items, answered items or people turns the field into a scoreboard.

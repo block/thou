@@ -285,7 +285,7 @@ test("coverage read/partial claims must agree with evidence; unread sources rema
   const line = coverageLine(b);
   assert.match(line, /^Read: none listed\. Partly: Buzz/);
   assert.match(line, /Only the supplied mentions were read/);
-  assert.match(line, /Not read: Calendar \(unavailable; Access was not available\.\); Code/);
+  assert.match(line, /Not read: Calendar \(unavailable; Access was not available\); Code/);
   assert.match(line, /Confidence: Limited to the supplied mentions/);
   assert.match(line, /Source depth: 5 host-supplied records only; no broader source or surrounding-thread coverage is claimed/);
   assert.doesNotMatch(line, /2026/);
@@ -571,6 +571,8 @@ test("aggregate evidence and native context budgets prevent oversized valid-look
 });
 
 const HOST_DEPTH = "Up to 40 mention headers from last 7 days, first line at most 240 chars; no message bodies/thread reads.";
+// The receipt drops a detail's closing full stop, so "(... reads)." never doubles up.
+const HOST_DEPTH_SHOWN = HOST_DEPTH.replace(/\.$/, "");
 
 function ledgerFixture({ empty = false, status = "partial" } = {}) {
   const f = fixture();
@@ -594,8 +596,8 @@ for (const status of ["read", "partial"]) {
     assert.deepEqual(model.coverage.missed, ["Calendar", "Code"]);
     assert.match(model.quiet, /Nothing found in what was read/);
     assert.match(coverageLine(b), /0 host-supplied records/);
-    assert.ok(coverageLine(b).includes(HOST_DEPTH));
-    assert.ok(textSections(b).at(-1).note.includes(HOST_DEPTH));
+    assert.ok(coverageLine(b).includes(HOST_DEPTH_SHOWN));
+    assert.ok(textSections(b).at(-1).note.includes(HOST_DEPTH_SHOWN));
     assert.doesNotMatch(model.quiet, /no sources were read|all.clear|nothing pending/i);
     const withoutLedger = { ...f.options }; delete withoutLedger.sourceCoverage;
     assert.throws(() => validateBriefing(f.input, withoutLedger), /coverage read\/partial status/);
@@ -636,7 +638,7 @@ test("normalized depth details and order come only from the host ledger and rema
   assert.deepEqual(b.coverage.sources, f.options.sourceCoverage);
   assert.notEqual(b.coverage.sources[0], f.options.sourceCoverage[0]);
   assert.equal(b.coverage.sources[0].detail, HOST_DEPTH);
-  assert.ok(coverageLine(b).includes(HOST_DEPTH));
+  assert.ok(coverageLine(b).includes(HOST_DEPTH_SHOWN));
   assert.doesNotMatch(JSON.stringify(b), /MODEL CLAIM/);
   f.options.sourceCoverage[0].detail = "Changed host detail after validation";
   f.options.sourceCoverage[0].status = "read";

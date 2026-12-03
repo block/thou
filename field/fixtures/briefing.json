@@ -63,27 +63,27 @@
     {
       "name": "Chat",
       "status": "partial",
-      "detail": "Read #sync-beta and #releases from the last 24 hours; direct messages and private channels were not read."
+      "detail": "#sync-beta and #releases, last 24 hours; no direct messages or private channels"
     },
     {
       "name": "Code",
       "status": "read",
-      "detail": "Read open pull requests and issues in sample/offline-sync from the last 48 hours."
+      "detail": "open pull requests and issues, last 48 hours"
     },
     {
       "name": "Docs",
       "status": "read",
-      "detail": "Read shared design docs in the offline-sync folder from the last 48 hours."
+      "detail": "shared design docs, last 48 hours"
     },
     {
       "name": "Calendar",
       "status": "unavailable",
-      "detail": "Calendar connector was not enabled for this read."
+      "detail": "connector not enabled"
     },
     {
       "name": "Mail",
       "status": "not_read",
-      "detail": "Mail was excluded by host configuration."
+      "detail": "excluded by the host"
     }
   ],
   "briefing": {
@@ -179,30 +179,30 @@
         {
           "name": "Chat",
           "status": "partial",
-          "detail": "Read #sync-beta and #releases from the last 24 hours; direct messages and private channels were not read."
+          "detail": "#sync-beta and #releases, last 24 hours; no direct messages or private channels"
         },
         {
           "name": "Code",
           "status": "read",
-          "detail": "Read open pull requests and issues in sample/offline-sync from the last 48 hours."
+          "detail": "open pull requests and issues, last 48 hours"
         },
         {
           "name": "Docs",
           "status": "read",
-          "detail": "Read shared design docs in the offline-sync folder from the last 48 hours."
+          "detail": "shared design docs, last 48 hours"
         },
         {
           "name": "Calendar",
           "status": "unavailable",
-          "detail": "Calendar connector was not enabled for this read."
+          "detail": "connector not enabled"
         },
         {
           "name": "Mail",
           "status": "not_read",
-          "detail": "Mail was excluded by host configuration."
+          "detail": "excluded by the host"
         }
       ],
-      "confidence": "Moderate for offline sync engineering channels and code; blind to Calendar, Mail, and private chats."
+      "confidence": "Moderate; blind to Calendar, Mail and private chats"
     }
   }
 }

@@ -540,13 +540,14 @@ function asideFor(briefing, responses) {
 /** Always show this receipt alongside the field; the caller adds read_at. */
 export function coverageLine(briefing) {
   requireBriefing(briefing);
-  const describe = (source) => `${source.name} (${source.status === "unavailable" ? "unavailable; " : ""}${source.detail})`;
+  const bare = (text) => String(text).trim().replace(/\.+$/, "");
+  const describe = (source) => `${source.name} (${source.status === "unavailable" ? "unavailable; " : ""}${bare(source.detail)})`;
   const names = (statuses) => briefing.coverage.sources.filter((source) => statuses.includes(source.status)).map(describe).join("; ");
   return [
     `Read: ${names(["read"]) || "none listed"}.`,
     `Partly: ${names(["partial"]) || "none listed"}.`,
     `Not read: ${names(["not_read", "unavailable"]) || "none listed"}.`,
-    `Confidence: ${briefing.coverage.confidence}.`,
+    `Confidence: ${bare(briefing.coverage.confidence)}.`,
     briefing.coverage.depth,
   ].join(" ");
 }

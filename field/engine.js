@@ -851,7 +851,7 @@ export function mountField(el, options = {}) {
     s.gone = nowMs();
     s.away = away;
     const f = fieldBox();
-    if (!away) pulses.push({ x: f.x - 28, y: f.y + f.h / 2, t: nowMs(), ink: blue });
+    if (!away) pulses.push({ x: f.x - 28, y: f.y + f.h / 2, t: nowMs(), ink: faint });
     closeItem();
   }
 
@@ -991,7 +991,7 @@ export function mountField(el, options = {}) {
       input.value = "";
       status();
       const f = fieldBox();
-      pulses.push({ x: f.x + f.w / 2, y: f.y + f.h / 2, t: nowMs(), ink: blue });
+      pulses.push({ x: f.x + f.w / 2, y: f.y + f.h / 2, t: nowMs(), ink: faint });
       const result = await handlers.start(intent.send, intent.agent);
       if (result && result.sent) {
         launched.unshift({ id: `work:launch:${Date.now()}`, launch: result.target || null, title: intent.send, name: intent.agent.name, tier: 0, at: Date.now() });
@@ -1010,7 +1010,7 @@ export function mountField(el, options = {}) {
       input.value = "";
       status();
       const f = fieldBox();
-      pulses.push({ x: f.x + f.w / 2, y: f.y + f.h / 2, t: nowMs(), ink: blue });
+      pulses.push({ x: f.x + f.w / 2, y: f.y + f.h / 2, t: nowMs(), ink: faint });
       let ok = false;
       try { ok = await handlers.tell(intent.send); } catch { ok = false; }
       if (ok === false && !input.value) { input.value = typed; status(); }
@@ -1396,7 +1396,7 @@ export function mountField(el, options = {}) {
       g.globalAlpha = open ? 0.25 : 1;
       g.beginPath();
       g.arc(head.x, head.y, (hovered === a.id ? 4 : 3) * growAmt, 0, Math.PI * 2);
-      g.fillStyle = a.watch || a.launch ? blue : ink;
+      g.fillStyle = a.watch ? blue : ink;
       g.fill();
       g.globalAlpha = 1;
     }
@@ -1416,7 +1416,7 @@ export function mountField(el, options = {}) {
     if (!live.some((s) => !s.gone) && !open) {
       g.beginPath();
       g.arc(f.x - 30, f.y + f.h / 2, 4, 0, Math.PI * 2);
-      g.fillStyle = blue;
+      g.fillStyle = ink;
       g.fill();
     }
   }

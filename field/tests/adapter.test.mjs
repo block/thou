@@ -130,7 +130,7 @@ test("frameFromBriefing maps five parts, blue watches only, and B6 receipt", () 
   assert.deepEqual(frame.coverage.checked, ["Code", "Docs"]);
   assert.deepEqual(frame.coverage.partial, ["Chat"]);
   assert.deepEqual(frame.coverage.missed, ["Calendar", "Mail"]);
-  assert.match(frame.coverage.receipt, /Calendar \(unavailable; Calendar connector was not enabled/);
+  assert.match(frame.coverage.receipt, /Calendar \(unavailable; connector not enabled\)/);
 });
 
 test("B5 / Experiment 0011: setting aside the suggested move never promotes a replacement next", () => {
