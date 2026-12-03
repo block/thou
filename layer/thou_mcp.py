@@ -248,8 +248,10 @@ RECEIPT_KEPT = " The rest of that line stays: \"%s\"."
 RECEIPT_UNDO = " Say \"undo\" to bring it back."
 AFTER_FORGET = ("If the same words are in your own memory or instruction files, such as CLAUDE.md, AGENTS.md, "
                 ".goosehints or MEMORY.md, remove those words there too, and nothing else. Tell the person which "
-                "file you changed. After you tell the person the receipt, don't restate the forgotten words "
+                "file you changed.%s After you tell the person the receipt, don't restate the forgotten words "
                 "anywhere: not in your own notes, not in proposals, not as \"you asked me to forget X\".")
+OWN_FILE = (" Your own memory file is %s, outside the folder you work in: look there too. If you can't change it, "
+            "tell the person that file may still hold them.")
 RECEIPT_BACK = "Brought back: \"%s\". Every agent that uses your thou store will know it again."
 NOT_UNDONE = ("The person said \"undo\", but these aren't the words forgotten in their last message, so nothing "
               "changed. Pass the forgotten words, and nothing more, as a sentence of their own.")
@@ -392,8 +394,27 @@ def _quoted(host, name, args, heard):
         answer["receipt"] = RECEIPT_FORGOT % _shown_words(text) + (
             RECEIPT_KEPT % _shown_words(rest[0]) if len(rest) == 1 and rest[0] else "") + (
             RECEIPT_UNDO if item else "")
-    answer["after"] = AFTER_FORGET
+    own = own_memory_file(host.agent)
+    answer["after"] = AFTER_FORGET % (OWN_FILE % own if own else "")
     return answer
+
+
+def own_memory_file(agent):
+    """The memory file the agent keeps outside any project, by the name its client gave at initialize, when there
+    is one: Claude Code's CLAUDE.md, Codex's AGENTS.md or goose's .goosehints, where the variable that moves its
+    home puts it. Only that the file is there is checked, never what it holds."""
+    name, env = (agent or "").lower(), os.environ
+    if "claude" in name:
+        path = os.path.join(env.get("CLAUDE_CONFIG_DIR") or "~/.claude", "CLAUDE.md")
+    elif "codex" in name:
+        path = os.path.join(env.get("CODEX_HOME") or "~/.codex", "AGENTS.md")
+    elif "goose" in name:
+        root = env.get("GOOSE_PATH_ROOT")
+        path = os.path.join(root, "config", ".goosehints") if root else "~/.config/goose/.goosehints"
+    else:
+        return None
+    path = os.path.abspath(os.path.expanduser(path))
+    return path if path.isprintable() and os.path.isfile(path) else None
 
 
 def _undo(host, path, text, undoable, heard):

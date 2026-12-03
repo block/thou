@@ -40,6 +40,13 @@ MCP_SERVER = os.path.join(os.path.dirname(HERE), "thou_mcp.py")
 INIT = '{"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}'
 
 
+def write_file(path, text):
+    """A file outside the store, with its folders."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
 def tool_call(n, name, **arguments):
     return json.dumps({"jsonrpc": "2.0", "id": n, "method": "tools/call",
                        "params": {"name": name, "arguments": arguments}})
@@ -627,6 +634,38 @@ class OnRead(StoreTest):
         except HostError as exc:
             self.assertEqual(exc.code, "refused")
             self.assertIn('proposals/"note \\u202eone.md" is', exc.message)
+
+    def test_the_agents_own_memory_file(self):
+        """Each client's file outside any project, where the variable that moves its home puts it, and only when
+        the file is there."""
+        from unittest import mock
+        import thou_mcp
+        home, moved = os.path.join(self.root, "home"), os.path.join(self.root, "moved")
+        cases = (("claude-code", "CLAUDE_CONFIG_DIR", (".claude",), ("CLAUDE.md",)),
+                 ("codex-mcp-client", "CODEX_HOME", (".codex",), ("AGENTS.md",)),
+                 ("goose-cli", "GOOSE_PATH_ROOT", (".config", "goose"), ("config", ".goosehints")))
+        for client, variable, default, tail in cases:
+            env = {"HOME": home, "CLAUDE_CONFIG_DIR": "", "CODEX_HOME": "", "GOOSE_PATH_ROOT": ""}
+            with mock.patch.dict(os.environ, env):
+                at_home = os.path.join(home, *default + tail[-1:])
+                self.assertIsNone(thou_mcp.own_memory_file(client), client)  # not there yet
+                os.makedirs(at_home)
+                self.assertIsNone(thou_mcp.own_memory_file(client), client)  # a folder, not a file
+                os.rmdir(at_home)
+                write_file(at_home, "x")
+                self.assertEqual(thou_mcp.own_memory_file(client), at_home)
+                os.environ[variable] = moved
+                self.assertIsNone(thou_mcp.own_memory_file(client), client)  # moved: the home copy isn't it
+                write_file(os.path.join(moved, *tail), "x")
+                self.assertEqual(thou_mcp.own_memory_file(client), os.path.join(moved, *tail))
+                os.environ[variable] = moved + "\n"
+                write_file(os.path.join(moved + "\n", *tail), "x")
+                self.assertIsNone(thou_mcp.own_memory_file(client), client)  # a name that can't be shown
+            shutil.rmtree(home)
+            shutil.rmtree(moved)
+            shutil.rmtree(moved + "\n")
+        for client in ("cursor", "", None):
+            self.assertIsNone(thou_mcp.own_memory_file(client))
 
     def test_the_client_name_is_short_and_visible(self):
         import io
@@ -1609,6 +1648,25 @@ class Quoted(Served):
     def journal(self):
         return self.read("journal.md").decode("utf-8") if os.path.exists(self.path("journal.md")) else ""
 
+    def test_after_a_forget_the_agent_is_told_its_own_file(self):
+        """Codex searched only the folder it works in; the answer names the file it keeps the person's words in."""
+        from unittest import mock
+        import thou_mcp
+        home = os.path.join(self.root, "home")
+        own = os.path.join(home, ".codex", "AGENTS.md")
+        write_file(own, "- I'm vegetarian.\n")
+        self.write("me.md", "- I'm vegetarian.\n- I build bikes.\n")
+        self.say("Please forget that I'm vegetarian.")
+        self.one("list")
+        self.server.host.agent = "codex-mcp-client"
+        with mock.patch.dict(os.environ, {"HOME": home, "CODEX_HOME": ""}):
+            answer = self.one("forget", path="me.md", text="- I'm vegetarian.", quote="Please forget that I'm vegetarian")
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["after"], thou_mcp.AFTER_FORGET % (thou_mcp.OWN_FILE % own))
+        self.assertIn("Tell the person which file you changed. Your own memory file is %s," % own, answer["after"])
+        with open(own, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "- I'm vegetarian.\n")  # the agent changes it, not the server
+
     def test_forget_in_the_persons_words(self):
         self.write("me.md", "- I build bikes.\n- I like blue.\n")
         self.say("Please forget that I like blue.")
@@ -1917,7 +1975,7 @@ class Quoted(Served):
         answer = self.one("forget", path="me.md", text="- My cat is called Mochi.",
                           quote="Please forget that my cat is called Mochi.")
         self.assertTrue(answer["ok"], answer)
-        self.assertEqual(answer["after"], thou_mcp.AFTER_FORGET)
+        self.assertEqual(answer["after"], thou_mcp.AFTER_FORGET % "")  # no client name: no file of its own
         self.assertIn("don't restate the forgotten words anywhere", answer["after"])
         self.assertNotIn("restate", answer["receipt"])  # the person hears the receipt; this is for the agent
         self.assertTrue(answer["after"].startswith("If the same words are in your own memory or instruction files, "
