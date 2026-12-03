@@ -231,13 +231,14 @@ class Host:
                                                                    "it" if left_out == 1 else "them"))
         return kept
 
-    def _tombstone(self, text, notices):
-        """S10.1: an item in forgotten.json for the forgotten words, written with the lock held. Its id, or None."""
+    def _tombstone(self, text, notices, named=None):
+        """S10.1: an item in forgotten.json for the forgotten words, written with the lock held. Its id, or None.
+        named is the person's words that asked for the forget (forgotten.sentence_hashes)."""
         item_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + secrets.token_hex(3)
         made = []
 
         def add(old):
-            new = forgotten.added(old, item_id, formats.now(), text)
+            new = forgotten.added(old, item_id, formats.now(), text, named)
             if new is not None:
                 made.append(item_id)
             return new
@@ -644,8 +645,11 @@ class Host:
         journal = self._journal([formats.journal_entry(path, change, who, "person direct")], notices)
         return self._answer(self.state(), journal=journal, notices=notices)
 
-    def forget(self, path, text=None, agent=None, kept=None):
-        """H5.2, H5.3: remove the content, its applied proposals, and any cached copy. Say what can't be deleted."""
+    def forget(self, path, text=None, agent=None, kept=None, named=None):
+        """H5.2, H5.3: remove the content, its applied proposals, and any cached copy. Say what can't be deleted.
+
+        named: the person's words that asked for it, such as "forget about Mochi". The words of text they named
+        keep a restatement out too, when it holds them but few other words of text (S10.3)."""
         self._writable()
         path = self._editable(path)
         if text is not None and (not isinstance(text, str) or normalize(text) == ""):
@@ -683,10 +687,11 @@ class Host:
                 removed = counted[-1]
                 entries.append(formats.journal_entry(path, "removed text", who, "person direct"))
             words = text if text is not None else gone.decode("utf-8", "replace")
-            tombstone = self._tombstone(words, notices)
+            named = named if text is not None and isinstance(named, str) else None
+            tombstone = self._tombstone(words, notices, named)
             wanted = normalize(text) if text is not None else None
             try:
-                self._forget_proposals(path, wanted, words, who, entries, notices)
+                self._forget_proposals(path, wanted, words, who, entries, notices, named)
             except (OSError, Missing) as exc:
                 # The words are gone already, so the answer says so, with what was left undone.
                 notices.append("I could not finish with the proposals for %s (%s), so some may still hold %s."
@@ -706,12 +711,12 @@ class Host:
         more = {"forgotten": tombstone} if tombstone else {}
         return self._answer(self.state(), removed=removed, journal=journal, notices=notices, **more)
 
-    def _forget_proposals(self, path, wanted, words, who, entries, notices):
+    def _forget_proposals(self, path, wanted, words, who, entries, notices, named=None):
         found, more = self._proposals()
         notices += more  # a proposal it ignores may hold the words too
         salt = forgotten.new_salt()  # S10.8: the same match as S10.4, whether or not forgotten.json was written
         these = {"salt": salt, "items": [{"id": "", "at": "", "method": forgotten.METHOD,
-                                          "lines": forgotten.sentence_hashes(salt, words)}]}
+                                          "lines": forgotten.sentence_hashes(salt, words, named)}]}
         for p in found:
             if p.valid and p.status == "pending":
                 kept, left_out = forgotten.kept_lines(these, p.body)

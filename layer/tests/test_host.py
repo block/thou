@@ -939,6 +939,77 @@ class Forgotten(StoreTest):
         self.assertFalse(any("vegetarian" in n for n in answer["notices"]))  # nor which words it matched
         self.lint()
 
+    def test_the_words_the_person_named_keep_a_restatement_out(self):
+        """A short sentence said again in other words keeps few of its own words: "Mochi is a tabby" holds 1 of
+        the 2 meaning words of "I have a cat called Mochi.". The person named Mochi, and a restatement can't leave
+        that word out (S10.3)."""
+        line = "- I have a cat called Mochi.\n"
+        self.write("me.md", line + "- I build bikes.\n")
+        self.host.forget("me.md", line.strip())
+        restated = "- Mochi is a tabby."
+        self.assertIn("proposal", self.host.propose("me.md", restated, "x"))  # the sentence alone doesn't catch it
+        shutil.rmtree(self.path("proposals"))
+        os.remove(self.path("forgotten.json"))
+        self.write("me.md", line + "- I build bikes.\n")
+        self.host.forget("me.md", line.strip(), named="Please forget about Mochi")
+        (item,) = self.items()
+        self.assertEqual(len(item["lines"]), 2)  # the sentence, and the word they named
+        self.assertNotIn(b"ochi", self.read("forgotten.json"))
+        for again in (restated, "- Mochi now lives with Jun's sister."):
+            self.assertEqual(self.code(self.host.propose, "me.md", again, "x"), "forgotten", again)
+        self.assertIn("proposal", self.host.propose("me.md", "- Jun has a cat.", "x"))  # not a word they named
+        self.host.edit("me.md", "append", text="I have a cat called Mochi.")
+        self.assertEqual(self.items(), [])  # said again: both lines are covered, and the item goes
+        self.lint()
+
+    def test_a_named_part_keeps_the_sentences_not(self):
+        """The named words keep the sentence's negator, so saying the sentence again, with its "not", lifts the
+        item, and saying it without one doesn't."""
+        line = "- I no longer eat fish on Fridays."
+        self.write("me.md", line + "\n")
+        self.host.forget("me.md", line, named="forget about fish")
+        (item,) = self.items()
+        self.assertEqual(len(item["lines"]), 2)
+        self.assertEqual(self.code(self.host.propose, "me.md", "- Doesn't eat fish.", "x"), "forgotten")
+        self.host.edit("me.md", "append", text="I eat fish on Fridays.")
+        self.assertEqual(len(self.items()), 1)  # without the "no longer", another fact
+        self.host.edit("me.md", "append", text="I no longer eat fish on Fridays.")
+        self.assertEqual(self.items(), [])
+
+    def test_naming_all_of_it_adds_nothing(self):
+        """Only a part the sentence's own line doesn't already cover is kept: not all of it, not two thirds of it,
+        and not nothing."""
+        for line, named in (("- I'm vegetarian.", "Please forget that I'm vegetarian"),
+                            ("- I'm vegetarian.", "forget the line"), ("- I'm vegetarian.", None),
+                            ("- I'm vegetarian.", 42),
+                            ("- I live in Lisbon with my partner Sam.", "forget that I live in Lisbon with Sam")):
+            self.write("me.md", line + "\n")
+            self.host.forget("me.md", line, named=named)
+            self.assertEqual(len(self.items()[-1]["lines"]), 1, named)  # the sentence only
+
+    def test_words_named_twice_make_one_line(self):
+        """One line for a part named in two sentences, and none for a part that is already a sentence's line."""
+        for text, lines in (("- I have a cat called Mochi. Mochi is a tabby.", 3),
+                            ("- Mochi! I have a cat called Mochi.", 2)):
+            self.write("me.md", text + "\n")
+            self.host.forget("me.md", text, named="forget about Mochi")
+            self.assertEqual(len(self.items()[-1]["lines"]), lines, text)
+
+    def test_bring_back_takes_the_sentences_not_the_named_words(self):
+        self.write("me.md", "- I have a cat called Mochi. I eat fish on Fridays.\n")
+        item = self.host.forget("me.md", "I have a cat called Mochi.", named="forget about Mochi")["forgotten"]
+        for other in ("Mochi.", "I have a cat.", "I have a cat called Mochi. I eat fish on Fridays."):
+            self.assertEqual(self.code(self.host.bring_back, item, "me.md", other), "not_forgotten", other)
+        self.host.bring_back(item, "me.md", "I have a cat called Mochi.")
+        self.assertEqual(self.items(), [])
+
+    def test_the_named_words_come_out_of_waiting_proposals(self):
+        self.write("me.md", "- I have a cat called Mochi.\n")
+        waiting = self.host.propose("me.md", "- Mochi is Jun's now.\n- I close on Tuesdays.\n", "x")["proposal"]
+        self.host.forget("me.md", "- I have a cat called Mochi.", named="forget about Mochi")
+        self.assertEqual(Proposal(waiting + ".md", self.read("proposals/%s.md" % waiting)).body,
+                         "- I close on Tuesdays.\n")
+
     def test_a_not_counts_only_for_lifting(self):
         self.write("me.md", "- I'm not vegetarian.\n- I build bikes.\n")
         self.host.forget("me.md", "- I'm not vegetarian.")
@@ -1759,6 +1830,27 @@ class Quoted(Served):
         self.assertIn("more than one change", answer["message"])
         self.assertEqual(self.one("forget", **dict(other, quote="Yes"))["error"], "not_said")
         self.assertEqual(self.read("me.md"), (self.LINE + bike).encode())
+
+    def test_forget_keeps_out_the_words_the_person_named(self):
+        """Through the server, the quote is what the person named: "forget about Mochi" keeps Mochi out."""
+        self.write("me.md", "- I have a cat called Mochi.\n- I build bikes.\n")
+        self.say("Then please forget about Mochi. She's living with my sister now.")
+        answer = self.one("forget", path="me.md", text="- I have a cat called Mochi.", quote="please forget about Mochi")
+        self.assertTrue(answer["ok"], answer)
+        self.say("Note what you learned today.")
+        answer = self.one("propose", target="me.md", body="- Mochi is a tabby.", basis="x")
+        self.assertEqual(answer["error"], "forgotten")
+
+    def test_undo_after_naming_part_of_a_line(self):
+        self.write("me.md", "- I have a cat called Mochi.\n- I build bikes.\n")
+        self.say("Please forget about Mochi.")
+        self.assertTrue(self.one("forget", path="me.md", text="- I have a cat called Mochi.",
+                                 quote="Please forget about Mochi")["ok"])
+        self.assertEqual(len(json.loads(self.read("forgotten.json"))["items"][0]["lines"]), 2)
+        self.say("Undo, please.")
+        self.assertTrue(self.one("remember", text="I have a cat called Mochi.", quote="Undo")["ok"])
+        self.assertEqual(self.read("me.md"), b"- I build bikes.\n- I have a cat called Mochi.\n")
+        self.assertEqual(json.loads(self.read("forgotten.json"))["items"], [])
 
     def test_a_yes_from_a_new_session_doesnt_count(self):
         from thou_host import said

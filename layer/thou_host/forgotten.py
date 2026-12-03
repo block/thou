@@ -2,7 +2,10 @@
 
 The method thou-stems-1. After a forget, the host adds an item: for each forgotten sentence, the salted hashes
 of its words that carry meaning (said.words), as one sorted list. A sentence with a negator ("not", "no
-longer", "used to"...) also holds the hash of the negator.
+longer", "used to"...) also holds the hash of the negator. When the person named only some of a sentence's words
+("forget about Mochi" for "I have a cat called Mochi."), the item also holds a list of the words they named, with
+the sentence's negator if it has one. A short sentence restated in other words keeps few of its own words, and
+the named ones are what a restatement can't leave out.
 
 Before it writes a proposal, the host leaves out each line of the body that holds at least two thirds of a
 forgotten sentence's word hashes, not counting the negator's. So a restatement with a "not" still matches: "not
@@ -42,14 +45,29 @@ def _hash(salt, stem):
     return hashlib.sha256(bytes.fromhex(salt) + stem.encode("utf-8")).hexdigest()[:16]
 
 
-def sentence_hashes(salt, text):
-    """One sorted list of hashes for each sentence of text that has words carrying meaning."""
+def sentence_hashes(salt, text, named=None):
+    """One sorted list of hashes for each sentence of text that has words carrying meaning. With named, the words
+    the person used to name what they forgot: for each sentence they named only in part, a list of the words of it
+    they named, with its negator (_named_part)."""
     out = []
     for sentence in _SENTENCE.split(text or ""):
         stems = said.words(sentence)
         if stems - {said.NOT}:
             out.append(sorted(_hash(salt, s) for s in stems))
+    if named:
+        negator, names = _hash(salt, said.NOT), {_hash(salt, s) for s in said.words(named)}
+        parts = [_named_part(line, names, negator) for line in out]
+        out += [p for i, p in enumerate(parts) if p and p not in out and p not in parts[:i]]
     return out[:MOST_SENTENCES]
+
+
+def _named_part(line, names, negator):
+    """The words of a forgotten sentence that the person named, with its negator, as a sorted list. None when they
+    named all of it, or so much that the sentence alone matches what holds them, or none of it."""
+    part = set(line) & names
+    if not part - {negator} or _holds(part, line, negator):
+        return None
+    return sorted(part | ({negator} & set(line)))
 
 
 def parse(data):
@@ -83,11 +101,11 @@ def dump(obj):
     return (json.dumps(obj, indent=1) + "\n").encode("utf-8")
 
 
-def added(data, item_id, when, text):
-    """The file's new bytes with one more item for text, or None when text has no words to keep out. The oldest
-    items go past MOST_ITEMS."""
+def added(data, item_id, when, text, named=None):
+    """The file's new bytes with one more item for text, or None when text has no words to keep out. named is the
+    person's words that asked for the forget (sentence_hashes). The oldest items go past MOST_ITEMS."""
     obj = parse(data) or {"salt": new_salt(), "items": []}
-    lines = sentence_hashes(obj["salt"], text)
+    lines = sentence_hashes(obj["salt"], text, named)
     if not lines:
         return None
     obj["items"] = (obj["items"] + [{"id": item_id, "at": when, "method": METHOD, "lines": lines}])[-MOST_ITEMS:]
@@ -140,10 +158,17 @@ def covered_items(obj, text):
 
 
 def same_words(obj, item_id, text):
-    """Whether text has exactly the words of the item item_id: the same sentences, the same hashes."""
+    """Whether text has exactly the words of the item item_id: the same sentences, the same hashes. Each other line
+    of the item is words the person named in one of those sentences (_named_part)."""
     for item in _ours(obj):
         if item["id"] == item_id:
-            return sorted(map(tuple, sentence_hashes(obj["salt"], text))) == sorted(map(tuple, item["lines"]))
+            own, rest = sentence_hashes(obj["salt"], text), [sorted(line) for line in item["lines"]]
+            for line in own:
+                if line not in rest:
+                    return False
+                rest.remove(line)
+            negator = _hash(obj["salt"], said.NOT)
+            return all(any(_named_part(o, set(line), negator) == line for o in own) for line in rest)
     return False
 
 
