@@ -175,6 +175,18 @@ def _lines(text):
     return re.findall(r"[^\n]*\n|[^\n]+", text or "")
 
 
+BOM = "\ufeff"
+
+
+def _marked(text):
+    """(the byte order mark at the start of text, or "", the rest). thou files have no mark (S2.3), but an editor
+    may add one, and the rules after it still hold: a rule the host can't read would be dropped without a word.
+    Every mark at the start goes in the first part, so two marks don't hide the first rule either."""
+    text = text or ""
+    rest = text.lstrip(BOM)
+    return text[:len(text) - len(rest)], rest
+
+
 def _tool(name):
     """The bare tool name: the last part of mcp__server__tool, lowercased."""
     return str(name or "").split("__")[-1].strip().lower()
@@ -205,7 +217,7 @@ def _parse(line):
 
 
 def read(root):
-    text = _text(root)
+    _, text = _marked(_text(root))
     return [r for r in (_parse(line) for line in _lines(text)) if r]
 
 
@@ -215,14 +227,17 @@ def trouble(root):
     text, why = _load(root)
     if why:
         return [why + "."]
+    mark, text = _marked(text)
+    out = ["rules.md starts with a byte order mark, which thou files don't have (S2.3). Its rules still hold."] \
+        if mark else []
     bad = [str(n) for n, line in enumerate(_lines(text), 1)
            if _RULE_LIKE.match(line) and not _parse(line)]
-    if not bad:
-        return []
-    return ["rules.md line%s %s look%s like a rule but %s the format, so %s." %
-            ("s" if len(bad) > 1 else "", ", ".join(bad), "" if len(bad) > 1 else "s",
-             "don't follow" if len(bad) > 1 else "doesn't follow", "they don't hold" if len(bad) > 1 else
-             "it doesn't hold")]
+    if bad:
+        out.append("rules.md line%s %s look%s like a rule but %s the format, so %s." %
+                   ("s" if len(bad) > 1 else "", ", ".join(bad), "" if len(bad) > 1 else "s",
+                    "don't follow" if len(bad) > 1 else "doesn't follow", "they don't hold" if len(bad) > 1 else
+                    "it doesn't hold"))
+    return out
 
 
 def _plain(text):
@@ -251,14 +266,14 @@ def _change(root, edit, journal, who):
     token = fs.lock(who)
     try:
         def change(old):
-            text = old.decode("utf-8") if old is not None else HEADER
+            mark, text = _marked(old.decode("utf-8") if old is not None else HEADER)
             newline = "\r\n" if "\r\n" in text else "\n"
             out = edit(_lines(text), newline)
             if out is None:
                 return None
             # a kept last line with no line break gets one only when a new line follows it
-            return "".join(x if x.endswith("\n") or i == len(out) - 1 else x + newline
-                           for i, x in enumerate(out)).encode("utf-8")
+            return (mark + "".join(x if x.endswith("\n") or i == len(out) - 1 else x + newline
+                                   for i, x in enumerate(out))).encode("utf-8")
         _, new = fs.replace(FILE, change)
         if new is not None and journal:
             fs.journal(formats.journal_entry(FILE, journal, who, "person direct"))

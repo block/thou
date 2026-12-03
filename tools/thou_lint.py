@@ -204,7 +204,7 @@ def check_policy(rep, root):
 
 
 HASH_RE = re.compile(r"[0-9a-f]{16,64}")
-SALT_RE = re.compile(r"[0-9a-f]{32,64}")
+SALT_RE = re.compile(r"(?:[0-9a-f]{2}){16,32}")  # 16 to 32 bytes, in hex
 MOST_FORGOTTEN = 500
 
 
@@ -229,7 +229,7 @@ def check_forgotten(rep, root):
         rep.error(rel, "forgotten.json must be an object with only salt and items, and no other text (S10.1)")
         return
     if not isinstance(data["salt"], str) or not SALT_RE.fullmatch(data["salt"]):
-        rep.error(rel, "salt must be 32 to 64 lowercase hex characters (S10.1)")
+        rep.error(rel, "salt must be an even number of lowercase hex characters, 32 to 64 (S10.1)")
     items = data["items"] if isinstance(data["items"], list) else None
     if items is None:
         rep.error(rel, "items must be a list (S10.1)")

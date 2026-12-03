@@ -26,7 +26,7 @@ METHOD = "thou-stems-1"
 MOST_ITEMS = 500  # S10.5: when a host adds one more, the oldest goes
 MOST_SENTENCES = 200  # in one item
 _HASH = re.compile(r"[0-9a-f]{16,64}")
-_SALT = re.compile(r"[0-9a-f]{32,64}")
+_SALT = re.compile(r"(?:[0-9a-f]{2}){16,32}")  # 16 to 32 bytes, in hex
 _SENTENCE = re.compile(r"(?<=[.!?;])\s+|\n+")
 
 
@@ -64,7 +64,7 @@ def parse(data):
     if not isinstance(obj, dict) or set(obj) != {"salt", "items"}:
         raise Unreadable("it is not an object with only salt and items")
     if not isinstance(obj["salt"], str) or not _SALT.fullmatch(obj["salt"]):
-        raise Unreadable("its salt is not 32 to 64 lowercase hex characters")
+        raise Unreadable("its salt is not an even number of lowercase hex characters, 32 to 64")
     if not isinstance(obj["items"], list):
         raise Unreadable("its items are not a list")
     for item in obj["items"]:

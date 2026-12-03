@@ -160,6 +160,15 @@ def spec_supported(obj):
     return obj is None or "spec" not in obj or obj["spec"] == SPEC
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _string(value):
+    """A JSON string, each character as itself, except a lone surrogate, which UTF-8 can't hold: JSON can carry one
+    as an escape, such as "\\ud800", so it is written back as one."""
+    return _SURROGATE.sub(lambda m: "\\u%04x" % ord(m.group()), json.dumps(value, ensure_ascii=False))
+
+
 def _json(value, level=0):
     """JSON text with two-space indents. Numbers parsed as Decimal are written as they were read."""
     pad, end = "  " * (level + 1), "  " * level
@@ -168,7 +177,7 @@ def _json(value, level=0):
             return "{}"
         items = []
         for key, item in value.items():
-            items.append(pad + json.dumps(key, ensure_ascii=False) + ": " + _json(item, level + 1))
+            items.append(pad + _string(key) + ": " + _json(item, level + 1))
         return "{\n" + ",\n".join(items) + "\n" + end + "}"
     if isinstance(value, list):
         if not value:
@@ -179,6 +188,8 @@ def _json(value, level=0):
         return "[\n" + ",\n".join(items) + "\n" + end + "]"
     if isinstance(value, decimal.Decimal):
         return str(value)
+    if isinstance(value, str):
+        return _string(value)
     return json.dumps(value, ensure_ascii=False)
 
 

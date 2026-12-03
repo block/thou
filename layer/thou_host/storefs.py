@@ -171,18 +171,22 @@ class StoreFS:
         finally:
             os.close(fd)
 
-    def replace(self, rel, change, attempts=5):
+    def replace(self, rel, change, attempts=5, over_link=False):
         """S8.4: read, write a temp file, read again and compare, rename. Call with the lock held.
 
         change(old_bytes_or_None) returns the new bytes, or None for no change.
-        Returns (old, new); new is None when nothing changed."""
-        if self.kind(rel) not in ("missing", "file"):
+        Returns (old, new); new is None when nothing changed.
+        over_link: a symbolic link at rel is replaced by the new file, never followed, and change gets None for it.
+        The link stays until the rename, so a write that fails leaves it as it was."""
+        kind = self.kind(rel)
+        if kind not in ("missing", "file") and not (over_link and kind == "link"):
             raise Missing(rel, "it is a symbolic link or not a regular file, so the host will not replace it")
         self._mkdirs(rel)
         target = self.abs(rel)
         folder, name = os.path.split(target)
         for _ in range(attempts):
-            old = self.read_or_none(rel)
+            link = over_link and self.kind(rel) == "link"
+            old = None if link else self.read_or_none(rel)
             new = change(old)
             if new is None or new == old:
                 return old, None
@@ -200,10 +204,15 @@ class StoreFS:
             except BaseException:
                 os.unlink(tmp)  # leave no temp file behind
                 raise
-            if self.read_or_none(rel) != old:
+            same = self.kind(rel) == "link" if link else self.read_or_none(rel) == old
+            if not same:
                 os.unlink(tmp)  # a program that does not take the lock changed it; start again
                 continue
-            os.replace(tmp, target)
+            try:
+                os.replace(tmp, target)
+            except BaseException:
+                os.unlink(tmp)
+                raise
             return old, new
         raise Changing("%s kept changing while the host tried to write it, so it made no change" % rel)
 

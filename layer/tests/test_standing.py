@@ -34,6 +34,33 @@ class Standing(unittest.TestCase):
         with open(os.path.join(self.root, "rules.md")) as f:
             self.assertIn("- stop: slack | tools: | since ", f.read())
 
+    def test_a_byte_order_mark_keeps_the_rules(self):
+        """An editor may start rules.md with a byte order mark. The rules after it still hold, the person hears of
+        the mark, and a change keeps it, with every other byte."""
+        path = os.path.join(self.root, "rules.md")
+        line = '- stop: email | tools: send_email | since 2026-11-22T20:30:00Z | "Stop using email."\n'
+        with open(path, "wb") as f:
+            f.write(b"\xef\xbb\xbf" + line.encode("utf-8"))
+        self.assertIsNotNone(standing.blocked(self.root, "send_email"))
+        self.assertIn("byte order mark", " ".join(standing.trouble(self.root)))
+        self.assertIn("byte order mark", standing.summary(self.root))
+        standing.add(self.root, "slack", [], "Stop using Slack for me.")
+        with open(path, "rb") as f:
+            self.assertTrue(f.read().startswith(b"\xef\xbb\xbf" + line.encode("utf-8")))
+        self.assertIsNotNone(standing.blocked(self.root, "mcp__slack__send_message"))
+        standing.add(self.root, "email", [], "Don't email for me.")  # the line after the mark goes, the mark stays
+        rules = standing.read(self.root)
+        self.assertEqual([r["what"] for r in rules], ["slack", "email"])
+        self.assertEqual(rules[1]["words"], "Don't email for me.")
+        with open(path, "rb") as f:
+            self.assertTrue(f.read().startswith(b"\xef\xbb\xbf- stop: slack | tools: | since "))
+        with open(path, "wb") as f:  # two marks: the rule after them still holds
+            f.write(b"\xef\xbb\xbf\xef\xbb\xbf" + line.encode("utf-8"))
+        self.assertIsNotNone(standing.blocked(self.root, "send_email"))
+        standing.add(self.root, "slack", [], "Stop using Slack for me.")
+        with open(path, "rb") as f:
+            self.assertTrue(f.read().startswith(b"\xef\xbb\xbf\xef\xbb\xbf" + line.encode("utf-8")))
+
     def test_an_action_narrows_and_builtins_stay(self):
         standing.add(self.root, "send email", [], "Don't send email.")
         self.assertIsNotNone(standing.blocked(self.root, "send_email"))

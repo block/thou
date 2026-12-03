@@ -532,18 +532,24 @@ class Host:
         journal = self._journal(entries, notices)
         return self._answer(self.state(), status=status, applied=applied, journal=journal, notices=notices)
 
-    def revise(self, proposal, body, agent=None):
+    def revise(self, proposal, body, agent=None, words_from=None):
         """S6.15: the person changes a pending body. Not journaled (S6.13).
 
         Only a proposal this host wrote: one the person wrote by hand, or another host proposed, keeps its
-        words, and its proposed-by would no longer say who wrote them."""
+        words, and its proposed-by would no longer say who wrote them. The front matter stays as it is (S6.15),
+        so a proposal that says its words are the person's takes new words only when they are the person's too:
+        words_from is the caller's check of the new body (S6.4)."""
         self._writable()
+        if words_from is not None and words_from not in formats.WORDS_FROM:
+            raise HostError("bad_request", "words-from is person, pasted or agent (S6.4).")
         if not isinstance(body, str):
             raise HostError("bad_request", "revise needs a body: the new words.")
         if normalize(body) == "":
             raise HostError("empty_body", "The new body has no words (S6.6).")
         rel = self._proposal_path(proposal)
         self._visible(body, "The new body")
+        notices = []
+        body = self._not_forgotten(body, notices)  # S10.4: a revise writes a body too
         self._not_refused(body)
         token = self._lock(agent)
         try:
@@ -553,10 +559,14 @@ class Host:
                 raise HostError("not_ours", "%s was proposed by %s, not by this host, so I will not change its "
                                             "words. Propose the new words instead, and the person can refuse "
                                             "the old ones." % (rel, formats.quoted(by, 60)))
+            if formats.one_line(p.fields.get("words-from", "")) == "person" and words_from != "person":
+                raise HostError("not_said", "%s says its words are the person's, and the new words aren't in "
+                                            "their latest message, in their own words. Nothing changed. Propose "
+                                            "the new words instead, and the person can refuse the old ones." % rel)
             self.fs.replace(rel, lambda old: Proposal(p.name, old).revised(body) if old == data else None)
         finally:
             self.fs.unlock(token)
-        return self._answer(self.state())
+        return self._answer(self.state(), **({"notices": notices} if notices else {}))
 
     def _editable(self, path):
         if not isinstance(path, str):
@@ -789,8 +799,6 @@ class Host:
         notices = []
         token = self._lock(agent)
         try:
-            if kind == "link":
-                os.unlink(self.fs.abs("policy.json"))  # a link is not a valid JSON object: replace it
             if kind not in ("missing", "file", "link"):
                 raise HostError("bad_path", "policy.json is not a regular file, so I can't change it.")
 
@@ -807,7 +815,7 @@ class Host:
                 obj["state"] = state
                 return formats.policy_bytes(obj)
             try:
-                _, after = self.fs.replace("policy.json", flip)
+                _, after = self.fs.replace("policy.json", flip, over_link=kind == "link")
             except RecursionError:
                 raise HostError("io_error", "policy.json is nested too deeply for me to rewrite, so I changed nothing.")
         finally:
