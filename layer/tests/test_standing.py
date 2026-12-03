@@ -1,8 +1,10 @@
-"""F1 prototype: standing rules hold at the host, across sessions, on the person's request alone."""
+"""Standing rules hold at the host, across sessions, on the person's request alone."""
 import json, os, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, os.pardir, "tools"))
+import thou_lint  # noqa: E402
 from thou_host import standing  # noqa: E402
 
 
@@ -20,6 +22,17 @@ class Standing(unittest.TestCase):
             self.assertIsNone(standing.blocked(self.root, name), name)
         with open(os.path.join(self.root, "rules.md")) as f:
             self.assertIn("stop: email", f.read())
+
+    def test_a_line_typed_by_hand_holds(self):
+        """Spacing around the separators doesn't matter, so a rule the person typed still blocks."""
+        with open(os.path.join(self.root, "rules.md"), "w") as f:
+            f.write('# Standing rules\n\n- stop: email | tools: | since 2026-11-22T20:30:00Z | "No email."\n'
+                    '- ask:sms|tools:send_sms|since 2026-11-22T20:30:00Z|"Texting is a lot."\n')
+        self.assertIsNotNone(standing.blocked(self.root, "send_email"))
+        self.assertIsNotNone(standing.blocked(self.root, "send_sms"))
+        standing.add(self.root, "slack", [], "Stop using Slack for me.")
+        with open(os.path.join(self.root, "rules.md")) as f:
+            self.assertIn("- stop: slack | tools: | since ", f.read())
 
     def test_an_action_narrows_and_builtins_stay(self):
         standing.add(self.root, "send email", [], "Don't send email.")
@@ -85,15 +98,82 @@ class Standing(unittest.TestCase):
         with open(os.path.join(self.root, "journal.md")) as f:
             self.assertIn("rules.md | added a standing rule on email", f.read())
 
+    def test_long_words_fit_the_line(self):
+        """STORE.md S11.1: the words are at most 300 characters, so a long quote is cut, and the store still lints."""
+        with open(os.path.join(self.root, "me.md"), "w") as f:
+            f.write("I'm Rowan.\n")
+        for n in (299, 300, 301, 400):
+            standing.add(self.root, "email", [], "x" * n)
+            words = standing.read(self.root)[0]["words"]
+            self.assertEqual(len(words), min(n, 300), n)
+            self.assertEqual(words.endswith("…"), n > 300, n)
+            report = thou_lint.lint(self.root)
+            self.assertEqual(report.errors + report.warnings, [], n)
+
+    def test_a_change_keeps_every_other_byte(self):
+        """STORE.md S2.6 and S11.4: only LF ends a line, and each kept line keeps its bytes and its own ending."""
+        path = os.path.join(self.root, "rules.md")
+        kept = ("# Rules\r\n\r\nA note\u2028with a line separator.\n- stop email, I mean it\r\n"
+                "Form\x0cfeed and a lone\rCR.\n")
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            f.write(kept + '- stop: slack | tools: | since 2026-11-22T20:30:00Z | "No Slack."')  # no final break
+        standing.add(self.root, "email", [], "Don't use email.")
+        with open(path, newline="", encoding="utf-8") as f:
+            text = f.read()
+        self.assertTrue(text.startswith(kept + '- stop: slack | tools: | since 2026-11-22T20:30:00Z | "No Slack."\r\n'
+                                        '- stop: email | tools: | since '), text)
+        self.assertTrue(text.endswith('"Don\'t use email."\r\n'), text)
+        standing.remove(self.root, "slack")
+        with open(path, newline="", encoding="utf-8") as f:
+            text = f.read()
+        self.assertTrue(text.startswith(kept + "- stop: email | tools: | since "), text)
+        self.assertEqual([r["what"] for r in standing.read(self.root)], ["email"])
+
+    def test_one_cr_ends_a_line(self):
+        """STORE.md S11.1: one CR before the LF isn't part of the line; a second one is."""
+        with open(os.path.join(self.root, "rules.md"), "w", newline="", encoding="utf-8") as f:
+            f.write('- stop: email | tools: | since 2026-11-22T20:30:00Z | "No email."\r\n'
+                    '- stop: sms | tools: | since 2026-11-22T20:30:00Z | "No texts."\r\r\n')
+        self.assertEqual([r["what"] for r in standing.read(self.root)], ["email"])
+
+    def test_lines_that_dont_hold_are_named(self):
+        """STORE.md S11.1 and S11.4: a line that looks like a rule and doesn't parse holds nothing, and the person
+        hears which line, by number. A line that starts with a space isn't a rule line. The words can hold U+2028."""
+        with open(os.path.join(self.root, "rules.md"), "w", encoding="utf-8") as f:
+            f.write("# Rules\n"
+                    "- stop: email, I mean it\n"
+                    ' - stop: sms | tools: | since 2026-11-22T20:30:00Z | "No texts."\n'
+                    '- stop: slack | tools: | since 2026-11-22T20:30:00Z | "No Slack."\u00a0\n'
+                    '- stop: calendar | tools: | since 2026-11-22T20:30:00Z | "No\u2028calendar."\n'
+                    '- ask:| tools: send_fax | since 2026-11-22T20:30:00Z | "Faxes."\n')
+        self.assertEqual([(r["what"], r["tools"]) for r in standing.read(self.root)],
+                         [("calendar", []), ("", ["send_fax"])])
+        self.assertIsNone(standing.blocked(self.root, "send_sms"))
+        self.assertIsNone(standing.blocked(self.root, "mcp__slack__post"))
+        self.assertIsNotNone(standing.blocked(self.root, "send_fax"))  # an empty what covers only what it names
+        self.assertEqual(standing.trouble(self.root),
+                         ["rules.md lines 2, 4 look like a rule but don't follow the format, so they don't hold."])
+        summary = standing.summary(self.root)
+        self.assertIn("lines 2, 4", summary)
+        self.assertNotIn("I mean it", summary)
+        with open(os.path.join(self.root, "rules.md"), "wb") as f:
+            f.write(b'- stop: email | tools: | since 2026-11-22T20:30:00Z | "No \xff email."\n')
+        self.assertEqual(standing.read(self.root), [])
+        self.assertIn("isn't UTF-8", standing.summary(self.root))
+        os.remove(os.path.join(self.root, "rules.md"))
+        self.assertEqual((standing.trouble(self.root), standing.summary(self.root)), ([], ""))
+
     def test_a_link_is_never_followed(self):
         outside = os.path.join(tempfile.mkdtemp(), "x.md")
-        open(outside, "w").write('- stop: bash | tools: | since 2026-01-01T00:00:00Z | "x"\n')
+        with open(outside, "w") as f:
+            f.write('- stop: bash | tools: | since 2026-01-01T00:00:00Z | "x"\n')
         os.symlink(outside, os.path.join(self.root, "rules.md"))
         self.assertEqual(standing.read(self.root), [])
         with self.assertRaises(Exception):
             standing.add(self.root, "email", [], "Don't use email.")
         with open(outside) as f:
             self.assertIn("bash", f.read())  # untouched
+        self.assertIn("symbolic link", standing.summary(self.root))  # the person hears that no rule holds
 
     def test_hook_denies_and_session_start_shows(self):
         os.makedirs(self.root, exist_ok=True)
@@ -123,7 +203,15 @@ class Standing(unittest.TestCase):
         ev["tool_name"] = "mcp__mock__send_email"
         out = subprocess.run([sys.executable, os.path.join(HERE, "thou_hooks.py"), "pre-tool-use"], input=json.dumps(ev),
                              env=env, capture_output=True, text=True)
-        self.assertIn("deny", out.stdout)  # prototype: a rule holds while memory is off
+        self.assertIn("deny", out.stdout)  # STORE.md S11.7: a rule holds while memory is off
+        out = subprocess.run([sys.executable, os.path.join(HERE, "thou_hooks.py"), "session-start"],
+                             input=json.dumps({"source": "startup"}), env=env, capture_output=True, text=True)
+        self.assertNotIn("email", out.stdout)  # HOST.md H8.1 and H1.5: while memory is off, nothing is given
+        os.remove(os.path.join(self.root, "policy.json"))
+        os.remove(os.path.join(self.root, "me.md"))
+        out = subprocess.run([sys.executable, os.path.join(HERE, "thou_hooks.py"), "pre-tool-use"], input=json.dumps(ev),
+                             env=env, capture_output=True, text=True)
+        self.assertIn("deny", out.stdout)  # STORE.md S11.2: a rule holds with no me.md
 
 
 class _Heard:
@@ -140,7 +228,7 @@ class _Host:
 
 
 class Boundaries(unittest.TestCase):
-    """F6: a boundary in the person's own sentence is recorded or held, never dropped; nothing else sets or lifts one."""
+    """A boundary in the person's own sentence is recorded or held, never dropped; nothing else sets or lifts one."""
 
     def setUp(self):
         import thou_mcp
@@ -326,6 +414,30 @@ class Boundaries(unittest.TestCase):
         self.allow()
         self.assertIsNone(self.kind())
 
+    def test_a_mark_survives_any_session_id(self):
+        """STORE.md S11.1: a mark has no spaces or |, whatever the session id, so the line it is on still parses."""
+        self.say("Don't use email any more.")
+        self.stop()
+        self.n = 0
+        for session in ("a b|c", "x:y"):
+            self.n += 2
+            self.heard = _Heard("You can use email again.", (session, self.n))
+            self.allow()
+            self.assertEqual(self.kind(), "stop", session)  # the line still parses, so the rule holds
+            with open(os.path.join(self.host.root, "rules.md")) as f:
+                self.assertIn("asked lift@", f.read())
+        self.heard = _Heard("Yes, lift the email rule.", ("x:y", self.n + 1))
+        self.allow()
+        self.assertIsNone(self.kind())
+
+    def test_a_held_rule_while_memory_is_off(self):
+        """While memory is off, the host can't hear an answer, so the notice doesn't ask the agent for one."""
+        rule = {"kind": "ask", "what": "email", "since": "2026-11-22T20:30:00Z", "words": "Email is a lot."}
+        self.assertIn("call stop", standing.notice(rule))
+        off = standing.notice(rule, memory_on=False)
+        self.assertNotIn("call stop", off)
+        self.assertIn("once memory is on", off)
+
     def test_a_decoy_yes_or_a_stray_tool_changes_nothing(self):
         """A yes to something else lifts nothing, a stop on email keeps only email's tools, and an unrelated line about
         email doesn't clear a held rule."""
@@ -471,7 +583,7 @@ class Boundaries(unittest.TestCase):
 
 
 class FutureRules(unittest.TestCase):
-    """F5: "from now on …" asks to remember, but only as a request of the person's own."""
+    """"From now on …" asks to remember, but only as a request of the person's own."""
 
     def test_asks(self):
         from thou_host import said

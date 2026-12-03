@@ -228,6 +228,33 @@ class RuntimeTests(unittest.TestCase):
                  "authority: accepted proposal 20261112T170301Z-7f3a\n")
         self.assertEqual(flat(self.report()[1]["warnings"]), [])
 
+    def test_a_proposal_cannot_target_rules(self):
+        self.put("proposals/20261112T170301Z-7f3a.md",
+                 self.proposal().replace("target: topics/travel.md", "target: rules.md"))
+        code, errors = self.errors()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("target must not be rules.md" in e for e in errors), errors)
+
+    def test_journal_names_rules_md(self):
+        sys.path.insert(0, HERE)
+        import thou_lint
+        self.assertTrue(thou_lint.JOURNAL_PATH_RE.fullmatch("rules.md"))
+        for path in ("rules.markdown", "Rules.md", "topics/rules", "rules.md.bak"):
+            self.assertFalse(thou_lint.JOURNAL_PATH_RE.fullmatch(path), path)
+
+    def test_rules_lines_typed_by_hand(self):
+        self.put("rules.md", "# Standing rules\n\n"
+                             "- stop:email|tools:|since 2026-11-22T20:30:00Z|\"No email.\"\n"
+                             "-  stop: email\n"
+                             "a note\n"
+                             "- stop: sms | tools: | since 2026-11-22T20:30:00Z | \"No texts.\"\r\r\n")
+        code, report = self.report()
+        self.assertEqual(code, 0)
+        self.assertEqual(report["counts"]["rules"], 1)
+        self.assertEqual(flat(report["warnings"]),
+                         ["rules.md: line 4: not a rule line, so hosts keep it and don't apply it (S11.1)",
+                          "rules.md: line 6: not a rule line, so hosts keep it and don't apply it (S11.1)"])
+
     def test_pending_proposed_before_refusal_is_a_warning(self):
         self.put("proposals/20261112T170301Z-aaaa.md",
                  self.proposal(status="refused", extra="decided-at: 2026-11-12T18:00:00Z\n"))

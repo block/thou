@@ -2606,7 +2606,7 @@ class Hooks(StoreTest):
         self.assertEqual(fence["hooks"][0]["on_failure"], "block")
         for name in ("shell", "write", "edit", "tree", "read_image", "developer__shell", "computercontroller__pdf_tool"):
             self.assertTrue(re.search(fence["matcher"], name), name)
-        # F1 prototype: every extension's tool runs the check, so a standing rule holds in goose too
+        # every extension's tool runs the check, so a standing rule holds in goose too
         self.assertTrue(re.search(fence["matcher"], "personal__send_message"))
         from thou_host import standing
         standing.add(self.root, "email", [], "Don't use email any more.")
@@ -2654,7 +2654,7 @@ class Hooks(StoreTest):
         self.assertEqual(json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
         fence = hooks["PreToolUse"][0]["matcher"]
         for name in ("Bash", "apply_patch", "view_image", "mcp__thou__forget", "mcp__thou__remember",
-                     "mcp__personal__send"):  # F1 prototype: every MCP tool runs the check, for standing rules
+                     "mcp__personal__send"):  # every MCP tool runs the check, for standing rules
             self.assertTrue(re.search(fence, name), name)
         self.assertIsNone(re.search(fence, "Bashful"))
         from thou_host import standing

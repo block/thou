@@ -463,7 +463,7 @@ OFF_ALLOWED = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permission
                                                                   "request."}}
 
 
-STOP_CALL = "mcp__plugin_thou_thou__stop"  # F1 prototype: stopping a tool, like off, needs only the request
+STOP_CALL = "mcp__plugin_thou_thou__stop"  # stopping a tool, like off, needs only the request
 STOP_ALLOWED = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
                                        "permissionDecisionReason": "Stopping a tool needs only the person's request."}}
 
@@ -480,11 +480,16 @@ def pre_tool_use(event):
                 pass
         return OFF_ALLOWED if event.get("tool_name") == OFF_CALL else STOP_ALLOWED
     root = location()
-    # F1 prototype: a standing rule holds on every tool but thou's own, and while memory is off too (pending
-    # Dave's call), so a boundary never lapses with the switch.
+    # A standing rule holds on every tool but thou's own, and while memory is off too, so a boundary
+    # never lapses with the switch.
     rule = standing.blocked(root, event.get("tool_name"))
     if rule:
-        return _deny(standing.notice(rule))
+        from thou_host.host import Host
+        try:
+            on = Host().state()["memory"] == "on"
+        except Exception:  # noqa: BLE001 - the rule holds whatever the switch says
+            on = False
+        return _deny(standing.notice(rule, on))
     roots = {_FOLD(os.path.normpath(os.path.abspath(p))) for p in (root, said.folder())}
     roots |= {_FOLD(os.path.realpath(p)) for p in (root, said.folder())}
     name, args = event.get("tool_name"), event.get("tool_input")

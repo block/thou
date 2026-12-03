@@ -536,7 +536,7 @@ _CONDITIONAL = re.compile(r"(?i)\b(?:if|in case|unless|before|whether|lest|whene
 _REQUEST = re.compile(r"(?i)^\W*(?:(?:and|also|so|oh|ok|okay|hey|then|now|please|actually)\W+)*"
                       r"(?:can|could|would|will)[ \t]+you\b")
 _REMINISCES = re.compile(r"(?i)[ \t]+(?:when|how|the time|that time)\b")
-# A rule the person sets for the future asks to keep it (Dave, 2026-11-23: "that is a memory language"): "From now on,
+# A rule the person sets for the future asks to keep it: "From now on,
 # don't use email." The phrase must open the clause or close the sentence, so "the project is going forward next week"
 # asks nothing.
 _FUTURE = r"from now on|from here on(?: out)?|going forward|moving forward|from today on|starting (?:now|today)"

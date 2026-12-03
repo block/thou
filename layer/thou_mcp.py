@@ -168,7 +168,7 @@ TOOLS = [
               "nothing inferred. Show them the exact text and wait for their yes before you call this.",
      {"text": {"type": "string", "description": "The person's own words for their me.md"}}, ["text"], False),
 ]
-OFF_TOOLS = ("where", "policy")  # standing rules still hold while off (prototype); changing one needs memory on
+OFF_TOOLS = ("where", "policy")  # standing rules still hold while off (STORE.md S11.7); changing one needs memory on
 ABSENT_TOOLS = ("where", "policy", "start")
 CONSENT_TOOLS = ("start", "decide", "edit", "policy")  # each acts with the person's authority, given in the client
 NOT_WHILE_ON = ("start", "policy")  # while memory is on, off is the switch, and the store exists
@@ -417,8 +417,9 @@ def _latest(heard):
 
 
 def _with_rules(host, answer):
-    if answer.get("memory") == "on" and standing.read(host.root):
-        answer = dict(answer, standing_rules=standing.summary(host.root))
+    rules = standing.summary(host.root) if answer.get("memory") == "on" else ""
+    if rules:
+        answer = dict(answer, standing_rules=rules)
     return answer
 
 
@@ -447,8 +448,8 @@ def _who(host):
 
 def _can_write(host):
     """A stop or allow writes rules.md, so the store must be one this host can write. While memory is off the
-    host keeps none of the person's messages, so it can't hear a stop or a lift: rules keep blocking (prototype,
-    pending Dave's call) and change only when memory is on, or when the person edits rules.md."""
+    host keeps none of the person's messages, so it can't hear a stop or a lift: rules keep blocking (STORE.md S11.7)
+    and change only when memory is on, or when the person edits rules.md."""
     state = getattr(host, "state", None)
     if state is None:
         return
@@ -464,7 +465,7 @@ def _can_write(host):
 
 
 def _stop(host, args, heard):
-    """F1 and F6 prototype. Like off, a stop needs only the person's request, checked in their own sentence. A
+    """Like off, a stop needs only the person's request, checked in their own sentence. A
     boundary the host can't read for sure is held as a question for the person, never dropped; their bare yes in
     the very next message confirms it, with their first words kept."""
     _can_write(host)
@@ -492,7 +493,7 @@ def _stop(host, args, heard):
         return {"receipt": "Already stopped: %s. I won't use it until you lift the rule." % firm["what"],
                 "rule": firm}
     try:
-        asked = "%s:%s" % mark if got == "held" and mark and mark[0] else None
+        asked = standing.asked_mark(mark) if got == "held" else None
         rule = standing.add(host.root, what, tools or (held or {}).get("tools") or [], sentence,
                             "ask" if got == "held" else "stop", asked=asked, who=_who(host))
     except ValueError as exc:
@@ -527,7 +528,7 @@ def _allow(host, args, heard):
         if not rule:
             raise HostError("absent", "There is no standing rule for %s." % what)
         # A held rule too: one sentence alone never clears what blocks a tool.
-        asked = standing.LIFT + "%s:%s" % mark if mark and mark[0] else None
+        asked = standing.asked_mark(mark, lift=True)
         standing.add(host.root, rule["what"], rule["tools"], rule["words"], rule["kind"], asked=asked,
                      who=_who(host), since=rule["since"])
         return {"receipt": "Asked: lift %s? The rule holds until they confirm." % rule["what"],

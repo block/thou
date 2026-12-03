@@ -1,0 +1,19 @@
+{
+  "exit": 1,
+  "policy_state": "on",
+  "errors_contain": [
+    "journal.md: line 4: rules.md changes only on the person's own words"
+  ],
+  "error_count": 1,
+  "warnings_contain": [
+    "rules.md: line 8: not a rule line",
+    "rules.md: line 9: what the rule is about must be lowercase",
+    "rules.md: line 9: since must be RFC 3339 UTC",
+    "rules.md: line 10: a second rule on 'email', after line 5"
+  ],
+  "warning_count": 4,
+  "counts": {
+    "rules": 5,
+    "journal_entries": 2
+  }
+}
