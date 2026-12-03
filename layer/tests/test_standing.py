@@ -125,6 +125,32 @@ class Standing(unittest.TestCase):
         with open(os.path.join(self.root, "journal.md")) as f:
             self.assertIn("rules.md | added a standing rule on email", f.read())
 
+    def test_two_lines_on_one_thing_both_hold(self):
+        """S11.3: a host applies every rule line, including two on the same thing after a hand edit."""
+        one = '- stop: texts | tools: mcp__phone__dispatch | since 2026-11-22T20:30:00Z | "No texts."\n'
+        with open(os.path.join(self.root, "rules.md"), "w") as f:
+            f.write(one)
+        self.assertIsNone(standing.blocked(self.root, "mcp__carrier__push"))
+        with open(os.path.join(self.root, "rules.md"), "a") as f:
+            f.write('- stop: texts | tools: mcp__carrier__push | since 2026-11-23T09:00:00Z | "Texts, no."\n')
+        for name in ("mcp__phone__dispatch", "mcp__carrier__push"):
+            self.assertIsNotNone(standing.blocked(self.root, name), name)
+
+    def test_the_journal_names_the_rule_not_the_words(self):
+        """S11.6: the entry says what the rule is about and never copies the person's words."""
+        with open(os.path.join(self.root, "me.md"), "w") as f:
+            f.write("# Me\n")
+        standing.add(self.root, "email", ["send_email"], "Stop using email for me, vermilion-57fa0d.")
+        report = thou_lint.lint(self.root)
+        self.assertEqual((report.errors, report.warnings), ([], []))
+        standing.add(self.root, "email", [], "No email at all, vermilion-57fa0e.", kind="ask", asked="m:1")
+        standing.remove(self.root, "email")
+        with open(os.path.join(self.root, "journal.md")) as f:
+            journal = f.read()
+        self.assertEqual(len(journal.splitlines()), 3, journal)
+        for words in ("vermilion", "Stop using", "No email"):
+            self.assertNotIn(words, journal)
+
     def test_long_words_fit_the_line(self):
         """STORE.md S11.1: the words are at most 300 characters, so a long quote is cut, and the store still lints."""
         with open(os.path.join(self.root, "me.md"), "w") as f:
