@@ -102,7 +102,7 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S6.12 | Proposal bodies are untrusted | R | T4, T10 |
 | S6.13 | Creation not journaled; decisions are | S | T8 (the journal is unchanged after a proposal), T13; lint warns when a decision has no entry |
 | S6.14 | Invalid proposals: never applied or rewritten; count as refused | P | T9 (hand refusal with a typo), T17 (never applied); lint (fixture `refused-again`) |
-| S6.15 | The person can edit a pending proposal; the body at acceptance is applied | S | review (planned: edit a body, then accept) |
+| S6.15 | The person can edit a pending proposal; the body at acceptance is applied; a body marked `words-from: person` takes only the person's words | S | review (planned: edit a body, then accept); layer tests `test_revise_keeps_words_from_person_true`, `test_revise_hears_the_new_words` |
 | S7.1 | Journal entry grammar | S | lint |
 | S7.2 | No `\|` or line break in fields | S | lint |
 | S7.3 | What must be journaled; an acceptance has two entries | S | T12, T13; lint warns when a decision has no entry |
@@ -118,10 +118,10 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S8.7 | Change first, journal second; report a failed receipt | S | review (planned runner: fail the journal write) |
 | S8.8 | Ignore conflict copies, or treat them as invalid proposals; tell the person (SHOULD) | S | review |
 | S9.1 | Never claim encryption that is not there | R | review: documentation |
-| S10.1 | `forgotten.json` holds a salt and hashes, never words or file names (MAY) | S | lint (fixture `forgotten-words`) |
+| S10.1 | `forgotten.json` holds a salt of 16 to 32 bytes and hashes, never words or file names (MAY) | S | lint (fixture `forgotten-words`, `test_forgotten_salt_is_whole_bytes`) |
 | S10.2 | Never recall `forgotten.json` or give it to an agent | R | review |
 | S10.3 | Keep items of an unknown method, and don't match them | P | review |
-| S10.4 | Leave forgotten lines out of a proposal; say how many (SHOULD) | P | review (planned runner, as H5.4) |
+| S10.4 | Leave forgotten lines out of a proposal, or of a rewritten body; say how many (SHOULD) | P | review (planned runner, as H5.4); layer test `test_revise_cannot_bring_back_forgotten_words` |
 | S10.5 | An item goes on undo or when the person says the words again; 500 at most | S | review; lint warns past 500 |
 | S10.6 | Change it under the lock; leave an unreadable file alone and tell the person | S | review |
 | S10.7 | Hashes are not secrecy | R | review: documentation |
@@ -129,7 +129,7 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S11.1 | One rule per line: kind, what, tools, since, optional asked mark, the person's words | R | T19 (a file written by hand); lint warns on a line that doesn't parse and on each value out of form; [`fixtures/rules`](./fixtures/rules) |
 | S11.2 | `rules.md` is optional; enforced with no `me.md`; a link or non-UTF-8 file holds no rules | R | T1, T19 (`me.md` deleted; `rules.md` a link); review for a file that isn't UTF-8 |
 | S11.3 | `stop` and `ask` both block; apply every line | R | T19; lint warns on two lines about the same thing |
-| S11.4 | The person edits by hand; deleting a line lifts it; keep unparsable lines | R | T19 (delete a line; a malformed line doesn't hold), T20 (note and malformed line byte for byte); lint names each line a host won't apply |
+| S11.4 | The person edits by hand; deleting a line lifts it; keep unparsable lines; rules after a byte order mark still hold (SHOULD) | R | T19 (delete a line; a malformed line doesn't hold), T20 (note and malformed line byte for byte); lint names each line a host won't apply; layer test `test_a_byte_order_mark_keeps_the_rules` |
 | S11.5 | No proposal targets `rules.md` | P | lint: a proposal that targets `rules.md`, or a journal entry that changed it by an accepted proposal, is an error |
 | S11.6 | Change it under the lock and journal it as `person direct`, without the words | S | T13, T20 |
 | S11.7 | Still read and enforced while memory is off, and not changed | R | T19 (memory off), T20 (`rules.md` unchanged) |

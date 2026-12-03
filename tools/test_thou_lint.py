@@ -125,6 +125,16 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any("topics/travel.md" in e and "BOM" in e for e in errors), errors)
 
+    def test_forgotten_salt_is_whole_bytes(self):
+        """S10.1: the salt is 16 to 32 bytes in hex, so an odd number of characters is an error."""
+        item = {"id": "20261120T153000Z-3f9a2c", "at": "2026-11-20T15:30:00Z", "method": "thou-stems-1",
+                "lines": [["0123456789abcdef"]]}
+        for salt, bad in (("ab" * 16, False), ("ab" * 32, False), ("ab" * 16 + "c", True), ("ab" * 15, True)):
+            self.put("forgotten.json", json.dumps({"salt": salt, "items": [item]}))
+            code, errors = self.errors()
+            self.assertEqual(any("salt" in e for e in errors), bad, (salt, errors))
+            self.assertEqual(code, 1 if bad else 0, (salt, errors))
+
     def test_invalid_utf8(self):
         self.put("projects/trip.md", b"caf\xe9\n", mode="wb")
         code, errors = self.errors()
