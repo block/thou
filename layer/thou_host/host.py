@@ -165,8 +165,7 @@ class Host:
             if self.fs.journal(entry):
                 written.append(entry)
             else:
-                notices.append("The change happened, but I could not write its journal entry, so it has "
-                               "no receipt (S8.7).")
+                notices.append(formats.NO_RECEIPT)
         return written
 
     def _decode(self, rel, data, notices):
@@ -464,6 +463,7 @@ class Host:
         status = "accepted" if decision == "accept" else "refused"
         token = self._lock(agent)
         try:
+            self._writable()
             for _ in range(5):
                 data, p = self._read_pending(rel)
                 shown = as_shown(formats.visible(p.body))
@@ -554,6 +554,7 @@ class Host:
         self._not_refused(body)
         token = self._lock(agent)
         try:
+            self._writable()
             data, p = self._read_pending(rel)
             by = formats.one_line(p.fields["proposed-by"])
             if not by.startswith(NAME + " "):
@@ -597,6 +598,7 @@ class Host:
                     return None
                 return formats.appended(data, formats.as_list_items(data, text) if listed else text)
             try:
+                self._writable()
                 before, after = self.fs.replace(path, add)
                 self._lift(text)
             except Missing as exc:
@@ -615,6 +617,7 @@ class Host:
             self._visible(old, "The words to change", check_hidden=False)
             token = self._lock(agent)
             try:
+                self._writable()
                 if self.fs.kind(path) == "missing":
                     raise HostError("not_found", "%s does not exist." % path)
 
@@ -658,6 +661,7 @@ class Host:
         notices, entries, removed, done = [], [], 0, False
         token = self._lock(agent)
         try:
+            self._writable()
             kind = self.fs.kind(path)
             if kind == "missing":
                 raise HostError("not_found", "%s does not exist." % path)

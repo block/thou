@@ -10,6 +10,7 @@ import re
 import unicodedata
 
 SPEC = "0.1"
+NO_RECEIPT = "The change happened, but I could not write its journal entry, so it has no receipt (S8.7)."
 
 # Digits are written [0-9], never \d: in Python, \d also matches non-ASCII digits.
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\.md")  # S2.1

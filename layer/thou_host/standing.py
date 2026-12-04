@@ -259,12 +259,15 @@ def _line(rule):
                                                   clean(rule["words"]))
 
 
-def _change(root, edit, journal, who):
+def _change(root, edit, journal, who, notices=None, check=None):
     """Edit rules.md under the store lock, keeping every line that isn't the rule being changed byte for byte
-    (S2.6), and journal it. edit gets the lines with their endings and the file's line break for new lines."""
+    (S2.6), and journal it. edit gets the lines with their endings and the file's line break for new lines.
+    check, if given, runs once the lock is held, so memory turned off while this waited stops the change."""
     fs = _fs(root)
     token = fs.lock(who)
     try:
+        if check is not None:
+            check()
         def change(old):
             mark, text = _marked(old.decode("utf-8") if old is not None else HEADER)
             newline = "\r\n" if "\r\n" in text else "\n"
@@ -276,7 +279,8 @@ def _change(root, edit, journal, who):
                                    for i, x in enumerate(out))).encode("utf-8")
         _, new = fs.replace(FILE, change)
         if new is not None and journal:
-            fs.journal(formats.journal_entry(FILE, journal, who, "person direct"))
+            if not fs.journal(formats.journal_entry(FILE, journal, who, "person direct")) and notices is not None:
+                notices.append(formats.NO_RECEIPT)
         return new is not None
     finally:
         fs.unlock(token)
@@ -318,7 +322,7 @@ def narrowed(tools, what, sentence):
     return out
 
 
-def add(root, what, tools, words, kind="stop", asked=None, who="thou", since=None):
+def add(root, what, tools, words, kind="stop", asked=None, who="thou", since=None, notices=None, check=None):
     norm = _plain(what)
     if not norm or not subject(norm)[0]:
         raise ValueError("what is the thing to stop, in a word or two, such as email.")
@@ -329,11 +333,12 @@ def add(root, what, tools, words, kind="stop", asked=None, who="thou", since=Non
     def edit(lines, newline):
         kept = [x for x in lines if not ((_parse(x) or {}).get("what") == norm)]
         return kept + [_line(rule) + newline]
-    _change(root, edit, "%s a standing rule on %s" % ("held" if kind == "ask" else "added", norm), who)
+    _change(root, edit, "%s a standing rule on %s" % ("held" if kind == "ask" else "added", norm), who,
+            notices=notices, check=check)
     return rule
 
 
-def remove(root, what, who="thou"):
+def remove(root, what, who="thou", notices=None, check=None):
     norm = _plain(what)
     found = []
 
@@ -346,7 +351,7 @@ def remove(root, what, who="thou"):
             else:
                 kept.append(x)
         return kept if found else None
-    _change(root, edit, "lifted a standing rule on %s" % norm, who)
+    _change(root, edit, "lifted a standing rule on %s" % norm, who, notices=notices, check=check)
     return found[0] if found else None
 
 
@@ -646,7 +651,9 @@ def answers(prompt, mark, held, kind):
 
 def _thou(name):
     parts = str(name or "").lower().split("__")
-    return len(parts) > 1 and any(p in ("thou", "plugin_thou_thou") or p.endswith("_thou") for p in parts[:-1])
+    if len(parts) == 2:
+        return parts[0] in ("thou", "plugin_thou_thou")
+    return len(parts) == 3 and parts[0] == "mcp" and parts[1] in ("thou", "plugin_thou_thou")
 
 
 def blocked(root, tool_name):
