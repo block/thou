@@ -52,6 +52,7 @@ To publish a release:
 - [STORE.md S10.1](./STORE.md#10-forgottenjson): the `salt` in `forgotten.json` is 16 to 32 bytes, so its hex has an even number of characters. `thou_lint.py` and `layer/` refuse an odd one.
 - `layer/`: turning memory off over a `policy.json` that is a symbolic link replaces the link in one rename, so a write that fails leaves memory off. A lone surrogate escaped in `policy.json`, such as `\ud800`, no longer stops a rewrite. A failed rename leaves no temporary file.
 - [STORE.md S11.4](./STORE.md#11-rulesmd): a `rules.md` that starts with a byte order mark keeps its rules. The host tells the person of the mark and keeps it on a change, as `layer/` now does.
+- `layer/`: a standing rule now covers a tool from any server except thou's own. Before, it skipped every server whose name ends in `_thou`. A change that waits for the store lock checks again, once it holds the lock, that memory is still on, so an off made while it waited stops it. This covers accepting, refusing or revising a proposal, a direct edit, a forget, and setting or lifting a standing rule. A file that fails partway through being created is removed. A `THOU_LOCK_WAIT`, the seconds the layer waits for the store lock, that isn't a number of at least 0 falls back to 3. When the journal can't be written, `stop` and `allow` now tell the person, as other changes do ([STORE.md S8.7](./STORE.md#8-writing-safely)).
 
 ## 0.1.0 — 2026-11-17
 

@@ -6,6 +6,7 @@ store is ever followed.
 """
 
 import errno
+import math
 import os
 import re
 import secrets
@@ -164,12 +165,20 @@ class StoreFS:
     def create(self, rel, data):
         """Create a new file exclusively (S6.2, S8.5). Raises FileExistsError if the name is taken."""
         self._mkdirs(rel)
-        fd = os.open(self.abs(rel), os.O_WRONLY | os.O_CREAT | os.O_EXCL | O_NOFOLLOW | O_BINARY, 0o600)
+        path = self.abs(rel)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | O_NOFOLLOW | O_BINARY, 0o600)
         try:
-            _write_all(fd, data)
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+            try:
+                _write_all(fd, data)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except BaseException:
+            try:
+                os.unlink(path)  # leave no partial file behind
+            except OSError:
+                pass
+            raise
 
     def replace(self, rel, change, attempts=5, over_link=False):
         """S8.4: read, write a temp file, read again and compare, rename. Call with the lock held.
@@ -224,7 +233,7 @@ class StoreFS:
     # --- the store lock (S8.2, S8.3) ---
 
     def lock(self, host, wait=None):
-        wait = float(os.environ.get("THOU_LOCK_WAIT", "3")) if wait is None else wait
+        wait = _lock_wait(wait)
         token = secrets.token_hex(16)
         line = ("%s %s %s %s\n" % (token, formats.one_line(host), socket.gethostname(), formats.now())).encode("utf-8")
         deadline = time.monotonic() + wait
@@ -282,6 +291,18 @@ class StoreFS:
             return False
         finally:
             os.close(fd)
+
+
+def _lock_wait(wait):
+    """Seconds to wait for the store lock: the caller's, else THOU_LOCK_WAIT, else 3. A value that isn't a
+    finite number of seconds, at least 0, falls back to 3."""
+    if wait is not None:
+        return wait
+    try:
+        value = float(os.environ.get("THOU_LOCK_WAIT", "3"))
+    except ValueError:
+        return 3.0
+    return value if math.isfinite(value) and value >= 0 else 3.0
 
 
 def _write_all(fd, data):

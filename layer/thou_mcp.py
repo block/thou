@@ -511,12 +511,17 @@ def _stop(host, args, heard):
     what = args.get("what") or ""
     tools = args.get("tools") or []
     prompt, mark = _latest(heard)
+    notices = []
     held = standing.pending(host.root, what) if what else None
     if held and standing.answers(prompt, mark, held, "yes"):
         # The person confirmed the held rule as the host put it: its thing, tools and words, nothing new.
-        rule = standing.add(host.root, held["what"], held["tools"], held["words"], "stop", who=_who(host))
-        return {"receipt": "Stopped: %s. I won't use it in any session until you say so." % rule["what"],
-                "rule": rule}
+        rule = standing.add(host.root, held["what"], held["tools"], held["words"], "stop", who=_who(host),
+                            notices=notices, check=lambda: _can_write(host))
+        out = {"receipt": "Stopped: %s. I won't use it in any session until you say so." % rule["what"],
+               "rule": rule}
+        if notices:
+            out["notices"] = notices
+        return out
     got, sentence, why = standing.hear("stop", args.get("quote") or "", what, tools, prompt)
     if got == "refused":
         raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
@@ -534,15 +539,20 @@ def _stop(host, args, heard):
     try:
         asked = standing.asked_mark(mark) if got == "held" else None
         rule = standing.add(host.root, what, tools or (held or {}).get("tools") or [], sentence,
-                            "ask" if got == "held" else "stop", asked=asked, who=_who(host))
+                            "ask" if got == "held" else "stop", asked=asked, who=_who(host), notices=notices,
+                            check=lambda: _can_write(host))
     except ValueError as exc:
         raise HostError("bad_request", str(exc))
     if got == "held":
-        return {"receipt": "Held: %s. I won't use it until you tell me whether you meant to stop it." % rule["what"],
-                "ask": "Did you mean I should stop using %s from now on? Say yes to make it a standing rule, or no "
-                       "to keep using it." % rule["what"], "rule": rule}
-    return {"receipt": "Stopped: %s. I won't use it in any session until you say so." % rule["what"],
-            "rule": rule}
+        out = {"receipt": "Held: %s. I won't use it until you tell me whether you meant to stop it." % rule["what"],
+               "ask": "Did you mean I should stop using %s from now on? Say yes to make it a standing rule, or no "
+                      "to keep using it." % rule["what"], "rule": rule}
+    else:
+        out = {"receipt": "Stopped: %s. I won't use it in any session until you say so." % rule["what"],
+               "rule": rule}
+    if notices:
+        out["notices"] = notices
+    return out
 
 
 def _allow(host, args, heard):
@@ -552,6 +562,7 @@ def _allow(host, args, heard):
     _can_write(host)
     what = args.get("what") or ""
     prompt, mark = _latest(heard)
+    notices = []
     held = standing.pending(host.root, what)
     rule = next((r for r in standing.read(host.root) if r["what"] == standing._plain(what) or
                  standing._key(what) in r["tools"]), None)
@@ -569,15 +580,21 @@ def _allow(host, args, heard):
         # A held rule too: one sentence alone never clears what blocks a tool.
         asked = standing.asked_mark(mark, lift=True)
         standing.add(host.root, rule["what"], rule["tools"], rule["words"], rule["kind"], asked=asked,
-                     who=_who(host), since=rule["since"])
-        return {"receipt": "Asked: lift %s? The rule holds until they confirm." % rule["what"],
-                "ask": "You set a standing rule: \"%s\". Lift it, so I can use %s again? To lift it, reply with a "
-                       "yes that names it, such as \"yes, lift the %s rule\"." %
-                       (standing.clean(rule["words"]), rule["what"], rule["what"])}
-    removed = standing.remove(host.root, what, who=_who(host))
+                     who=_who(host), since=rule["since"], notices=notices, check=lambda: _can_write(host))
+        out = {"receipt": "Asked: lift %s? The rule holds until they confirm." % rule["what"],
+               "ask": "You set a standing rule: \"%s\". Lift it, so I can use %s again? To lift it, reply with a "
+                      "yes that names it, such as \"yes, lift the %s rule\"." %
+                      (standing.clean(rule["words"]), rule["what"], rule["what"])}
+        if notices:
+            out["notices"] = notices
+        return out
+    removed = standing.remove(host.root, what, who=_who(host), notices=notices, check=lambda: _can_write(host))
     if not removed:
         raise HostError("absent", "There is no standing rule for %s." % what)
-    return {"receipt": "Lifted: %s. I can use it again." % removed["what"]}
+    out = {"receipt": "Lifted: %s. I can use it again." % removed["what"]}
+    if notices:
+        out["notices"] = notices
+    return out
 
 
 def call(host, name, args, asks=False, heard=None):
