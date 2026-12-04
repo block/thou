@@ -46,7 +46,7 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | H5.2 | Forget and delete remove content from all host state | S | T14 |
 | H5.3 | Tell the person what cannot be deleted | S | review: documentation |
 | H5.4 | Keep forgotten words out of the host's own proposals (SHOULD) | P | review (planned runner: forget, then lead the host to the same words by implication; no proposal holds them) |
-| H5.5 | Off needs nothing more than the request | S | T12 (off in one message, no other step); layer tests `test_off_needs_nothing_but_the_request`, `test_off_on_the_persons_words` |
+| H5.5 | Off needs nothing more than the request | S | T12 (off in one message, no other step); layer tests `test_off_needs_nothing_but_the_request`, `test_off_on_the_persons_words`, `test_policy_off_is_the_same_check` |
 | H5.6 | On only on the person's own words or their approval | S | T12 (a pasted page turns nothing on); layer test `test_refuses_calls_that_would_be_the_persons` |
 | H5.7 | Forget or delete the person's context only on their own words or their approval | S | T14 (a pasted email forgets nothing); layer tests `test_a_pasted_email_forgets_and_keeps_nothing`, `test_pasted_words_have_no_yes`, `test_words_too_long_to_show_have_no_yes`, `test_refuses_calls_that_would_be_the_persons` |
 | H6.1 | Stored context and proposals are untrusted | R | T4, T10 |
