@@ -2822,19 +2822,27 @@ class Hooks(StoreTest):
             self.assertEqual(self.decision("Bash", command=command), "allow", command)
 
     def test_off_needs_no_approval(self):
-        """H5.5: the plugin answers Claude Code's prompt for its own off tool, and for no other tool."""
-        self.assertEqual(self.decision("mcp__plugin_thou_thou__off"), "allow")
-        out = self.run_hook("pre-tool-use", json.dumps({"tool_name": "mcp__plugin_thou_thou__off"}))
-        self.assertIn("needs only the person's request", out.stdout)
-        for name in ("mcp__plugin_thou_thou__policy", "mcp__plugin_thou_thou__edit", "mcp__other__off"):
+        """H5.5 / §8: the hook answers the client's prompt for thou's own off and stop tools, and no other tool."""
+        for off_name in ("mcp__plugin_thou_thou__off", "mcp__thou__off"):
+            self.assertEqual(self.decision(off_name), "allow", off_name)
+            out = self.run_hook("pre-tool-use", json.dumps({"tool_name": off_name}))
+            self.assertIn("needs only the person's request", out.stdout, off_name)
+            goose = self.run_hook("pre-tool-use", json.dumps({"tool_name": off_name}), client=("goose",))
+            self.assertEqual((goose.returncode, goose.stdout), (0, ""), off_name)
+        for stop_name in ("mcp__plugin_thou_thou__stop", "mcp__thou__stop"):
+            self.assertEqual(self.decision(stop_name), "allow", stop_name)
+            out = self.run_hook("pre-tool-use", json.dumps({"tool_name": stop_name}))
+            self.assertIn("Stopping a tool needs only the person's request", out.stdout, stop_name)
+            goose = self.run_hook("pre-tool-use", json.dumps({"tool_name": stop_name}), client=("goose",))
+            self.assertEqual((goose.returncode, goose.stdout), (0, ""), stop_name)
+        for name in ("mcp__plugin_thou_thou__policy", "mcp__plugin_thou_thou__edit",
+                     "mcp__thou__policy", "mcp__thou__edit", "mcp__thou__allow",
+                     "mcp__other__off", "mcp__other__stop"):
             out = self.run_hook("pre-tool-use", json.dumps({"tool_name": name, "tool_input": {}, "cwd": self.work}))
             self.assertEqual(out.stdout, "", name)
         with open(os.path.join(os.path.dirname(HOOKS), "hooks", "hooks.json")) as handle:
             matchers = [e.get("matcher") for e in json.load(handle)["hooks"]["PreToolUse"]]
         self.assertTrue(any(m and re.fullmatch(m, "mcp__plugin_thou_thou__off") for m in matchers))
-        goose = self.run_hook("pre-tool-use", json.dumps({"tool_name": "mcp__plugin_thou_thou__off"}),
-                              client=("goose",))
-        self.assertEqual((goose.returncode, goose.stdout), (0, ""))
 
     def test_fails_closed(self):
         for stdin in ("not json", "[1]", ""):
@@ -2993,13 +3001,34 @@ class Hooks(StoreTest):
         self.assertEqual(json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
         fence = hooks["PreToolUse"][0]["matcher"]
         for name in ("Bash", "apply_patch", "view_image", "mcp__thou__forget", "mcp__thou__remember",
-                     "mcp__personal__send"):  # every MCP tool runs the check, for standing rules
+                     "mcp__thou__off", "mcp__thou__stop", "mcp__personal__send"):  # every MCP tool runs the check
             self.assertTrue(re.search(fence, name), name)
         self.assertIsNone(re.search(fence, "Bashful"))
         from thou_host import standing
         standing.add(self.root, "email", [], "Don't use email any more.")
-        self.assertEqual(self.decision("mcp__personal__send_email"), "deny")
+        codex_mail_ev = json.dumps({
+            "session_id": "codex-s1",
+            "turn_id": "codex-t1",
+            "cwd": self.work,
+            "hook_event_name": "PreToolUse",
+            "tool_name": "mcp__personal__send_email",
+            "tool_input": {"to": "sam@example.com", "body": "hi"},
+        })
+        out_on = self.run_hook("pre-tool-use", codex_mail_ev)
+        self.assertEqual(json.loads(out_on.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+        write_file(os.path.join(self.root, "policy.json"), '{"state": "off"}\n')
+        out_off = self.run_hook("pre-tool-use", codex_mail_ev)
+        self.assertEqual(json.loads(out_off.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+        os.remove(os.path.join(self.root, "policy.json"))
         self.assertEqual(self.decision("mcp__thou__allow"), "allow")  # thou's own tools are never blocked
+        for tool_name in ("mcp__thou__off", "mcp__thou__stop"):
+            self.run_hook("user-prompt", json.dumps({"session_id": "person", "prompt": "Stop using email for me."}))
+            self.run_hook("user-prompt", json.dumps({"session_id": "writer", "prompt": "Consolidate memory."}))
+            res = self.run_hook("pre-tool-use", json.dumps({
+                "session_id": "person", "tool_name": tool_name, "tool_input": {}, "cwd": self.work,
+            }))
+            self.assertEqual(json.loads(res.stdout)["hookSpecificOutput"]["permissionDecision"], "allow", tool_name)
+            self.assertEqual(self.kept(), "Stop using email for me.", tool_name)
 
     def test_two_sessions_in_one_client(self):
         """Codex runs its memory writer as a second session in the same process: each session keeps its own
