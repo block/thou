@@ -478,6 +478,18 @@ REFUSED = {
 }
 
 
+def _refused(why, what, sentence, prompt):
+    """The reason a stop or allow sets nothing, with the person's words the host read, so the agent can tell them
+    what it heard, or quote the sentence they meant."""
+    out = REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why]
+    if sentence:
+        return out + ' The sentence I read: "%s".' % standing.clean(sentence)
+    mine = standing.theirs(prompt, what) if why == "pasted" else []
+    if mine:
+        return out + " Their own sentences that name %s: %s." % (what, "; ".join('"%s"' % x for x in mine))
+    return out
+
+
 def _who(host):
     try:
         return host.who()
@@ -519,9 +531,11 @@ def _stop(host, args, heard):
                 "rule": rule}
     got, sentence, why = standing.hear("stop", args.get("quote") or "", what, tools, prompt)
     if got == "refused":
-        raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
+        raise HostError("not_said", _refused(why, what, sentence, prompt))
     kept = standing.related(tools, what, sentence)
     part = [t for t in standing.narrowed(tools, what, sentence) if t not in kept]
+    if not kept and not part:
+        part = standing.partly(tools, what)  # "emailing people as me": no tool holds all of it
     if part:
         got, kept = "held", kept + part  # "emailing Sam": the host blocks the email tool and asks
     tools = kept
@@ -560,10 +574,10 @@ def _allow(host, args, heard):
     elif rule and standing.answers(prompt, mark, rule, "lift"):
         pass
     else:
-        got, _, why = standing.hear("allow", args.get("quote") or "", rule["what"] if rule else what,
-                                    rule["tools"] if rule else [], prompt)
+        got, sentence, why = standing.hear("allow", args.get("quote") or "", rule["what"] if rule else what,
+                                           rule["tools"] if rule else [], prompt)
         if got != "lifted":
-            raise HostError("not_said", REFUSED[why] % what if "%s" in REFUSED[why] else REFUSED[why])
+            raise HostError("not_said", _refused(why, what, sentence, prompt))
         if not rule:
             raise HostError("absent", "There is no standing rule for %s." % what)
         # A held rule too: one sentence alone never clears what blocks a tool.

@@ -51,13 +51,17 @@ _ACTIONS = {"send", "sending", "post", "posting", "reply", "replying", "forward"
             "search", "searching", "upload", "uploading", "download", "downloading", "invite", "inviting"}
 _FILLER = {"use", "using", "read", "reading", "write", "writing", "check", "checking", "open", "opening", "any",
            "the", "a", "an", "my", "for", "me", "of", "to", "on", "in", "all", "touch", "touching", "make", "do",
-           "run", "running", "tool", "tools", "stuff", "things", "anything"}
+           "run", "running", "tool", "tools", "stuff", "things", "anything",
+           "as", "behalf", "user"}  # "emailing on my behalf", "email as the user": who it is for, not what
 _SYNONYMS = [
     {"email", "emails", "e-mail", "e-mails", "mail", "mails", "emailing", "mailing", "inbox", "gmail", "outlook",
-     "smtp", "mailbox", "imap"},
+     "smtp", "mailbox", "imap",
+     # the same thing in other languages that write words apart (German E-Mail and Dutch e-mail are email above)
+     "courriel", "courriels", "correo", "correos", "mejl", "mejla", "sähköposti", "sähköpostit"},
     {"slack", "slacks", "slacking"},
-    {"calendar", "calendars", "gcal", "invite", "invites", "meeting", "meetings"},
-    {"text", "texts", "texting", "sms", "imessage"},
+    {"calendar", "calendars", "gcal", "invite", "invites", "meeting", "meetings",
+     "calendrier", "calendario", "kalender"},
+    {"text", "texts", "texting", "sms", "imessage", "texto", "textos"},
     {"browser", "browse", "browsing", "web", "chrome", "safari"},
     {"payment", "payments", "pay", "card", "purchase", "purchases", "buy", "buying"},
 ]
@@ -74,7 +78,7 @@ def _words(text, camel=False):
     if camel:
         text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
         text = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", text)  # sendHTMLEmail is send html email
-    return [w for w in re.split(r"[^a-z0-9]+", text.lower().replace("e-mail", "email")) if w]
+    return [w for w in re.split(r"[\W_]+", text.lower().replace("e-mail", "email")) if w]  # é and ß are letters
 
 
 def _forms(word):
@@ -297,6 +301,25 @@ def related(tools, what, sentence):
     return keep
 
 
+def partly(tools, what):
+    """The tools an agent named that hold part of the rule's thing but none all of it: send_email for a stop
+    labelled "emailing people as me". Without them the rule would block nothing, so the host blocks them and
+    asks."""
+    groups, _ = _subject(what)
+    if any(all(g & set(_words(t, camel=True)) for g in groups) for t in tools or []):
+        return []
+    return [t for t in tools or [] if any(g & set(_words(t, camel=True)) for g in groups)]
+
+
+def _partly(sentence, what, tools):
+    """Whether the person's sentence names part of the thing that one of the agent's tools also holds: "no more
+    email" for a stop the agent labelled "emailing people as me" with send_email."""
+    groups, _ = _subject(what)
+    words = _words(sentence)
+    return any(any(_near(w, g) for w in words) and any(g & set(_words(t, camel=True)) for t in tools or [])
+               for g in groups)
+
+
 def narrowed(tools, what, sentence):
     """A stop whose thing carries a limit the host can't check: "emailing Sam" names send_email by its thing
     (email), not by Sam, so no tool name holds all of it and the rule would block nothing. The tools that
@@ -445,6 +468,10 @@ _FIELD = r"[ \t]*[A-Za-z][\w -]{0,20}:[ \t]+[^\n]*"
 _FIELDS = re.compile(r"(?:%s\n)+%s" % (_FIELD, _FIELD))
 _ROW = r"[^\n]*[,\t|][^\n]*[,\t|][^\n]*"
 _TABLE = re.compile(r"(?:%s\n)+%s" % (_ROW, _ROW))  # a pasted table: rows of separated cells
+# A lead-in label that reads like a name and a verb: "Side thought:", "Random thought:". "Sam thought:" stays
+# reported words.
+_LEAD_IN = re.compile(r"(?i)^\W*(?:side|random|quick|stray|passing|unrelated|related|separate|another|one|last|"
+                      r"final|parting|second|other|sudden|late|small|little|tangential)\s+thoughts?\s*[:\u2014\u2013-]\s*")
 _SPEAKER_AT = re.compile(r"[A-Z][\w.'-]*\s+(?:from|at|in|of|on)\s+\S")
 
 
@@ -465,7 +492,9 @@ def own(prompt):
     text = _EXAMPLE.sub(" ", text)
     out = []
     for sentence in said._SENTENCES.split(text):
-        sentence = re.sub(r"[ \t]+", " ", _REPORTED_BY.sub("", sentence)).strip()
+        lead = _LEAD_IN.match(sentence)
+        lead = lead.group(0) if lead else ""
+        sentence = re.sub(r"[ \t]+", " ", lead + _REPORTED_BY.sub("", sentence[len(lead):])).strip()
         if sentence and re.search(r"\w", sentence) and not said._THEIRS.search(sentence):
             out.append(sentence)
     return out
@@ -478,11 +507,14 @@ def _find(quote, prompt, what=None):
     if len(q) < 2:
         return None
     sentences = own(prompt)
+    text = _plain(_QUOTES.sub(" ", said._COMMENT.sub(" ", _mine(prompt))))
     for s in sentences:
         if q in _plain(s):
-            return s
+            return _join(s, sentences, text, what)
     inside = [s for s in sentences if _plain(s) and _plain(s) in q]
-    if inside and q in _plain(_QUOTES.sub(" ", said._COMMENT.sub(" ", _mine(prompt)))):
+    if inside and q in text:
+        if len(inside) == 2 and _join(inside[0], sentences, text, what) == " ".join(inside):
+            return " ".join(inside)  # "email for me? stop, permanently"
         named = [s for s in inside if what and names(s, what)]
         return " ".join(named or inside)  # a quote of several sentences, or one that runs past reported words
     return None
@@ -502,11 +534,65 @@ def _polite(sentence):
     return (sentence[m.end():], True) if m and sentence[m.end():].strip() else (sentence, False)
 
 
+# A tag after a request asks the person to agree, not what they want: "no more email, ok?", "stop texting, got it?".
+_TAG = re.compile(r"(?i)[\s,;:\u2014\u2013-]+(?:ok|okay|k|alright|all right|right|yeah|yes|yea|got it|understood|clear|"
+                  r"is that clear|deal|cool|fair|please|thanks|sounds? good|makes? sense|capisce|savvy)\W*\?+\W*$")
+# What a real question starts with: "Should we...", "Do you...", "Is email...". Not "Don't", which tells.
+_ASKS = re.compile(r"(?i)^\W*(?:(?:and|so|but|also|ok|okay|hey|hmm|um)\W+)*(?:should|shall|can|could|would|will|"
+                   r"do(?!\s+not\b|n'?t\b)|does|did|is|are|was|were|am|have|has|had|may|might|must|what|why|how|when|"
+                   r"where|who|whom|whose|which|isn'?t|aren'?t|doesn'?t|didn'?t|wasn'?t|weren'?t|haven'?t|hasn'?t|"
+                   r"wouldn'?t|shouldn'?t|couldn'?t|won'?t|any|anything|ever)\b")
+
+
 def _question(sentence):
     """A question that isn't a request: "Should we stop using email?", but not "Going forward, could you avoid
-    email?"."""
-    return sentence.rstrip().endswith("?") and not _REQUEST.match(sentence) and \
-        not re.search(r"(?i)[,;:]\s*(?:please\s+)?(?:can|could|would|will)\s+you\b", sentence)
+    email?" or a request with a tag: "No more email from you, ok?"."""
+    s = sentence.rstrip()
+    if not s.endswith("?") or _REQUEST.match(s) or \
+            re.search(r"(?i)[,;:]\s*(?:please\s+)?(?:can|could|would|will)\s+you\b", s):
+        return False
+    head = _TAG.sub("", s)
+    return head == s or bool(_ASKS.match(head)) or not head.strip()
+
+
+# A sentence that tells, not states: "No more email", "Never text Sam", "Don't...", "Stop...", "I don't want...".
+_TELLS = re.compile(r"(?i)^\W*(?:(?:and|so|also|ok|okay|hey|please|from now on|going forward|starting now)\W+)*"
+                    r"(?:no|never|don'?t|do not|stop|quit|cut|avoid|ban|nix|ditch|cease|refrain|keep|leave|stay|"
+                    r"steer|zero|enough|hands off|i don'?t want|i do not want|i'?d rather|i want you to stop|"
+                    r"you'?re not to|you are not to|not)\b")
+
+
+def _topic(sentence):
+    """A short fragment that names a topic as a question before the person rules on it: "email for me?" in "email
+    for me? stop, permanently". Not a question with an opener: "Should I email Sam? Never mind."."""
+    s = sentence.strip()
+    return s.endswith("?") and not _ASKS.match(s) and not _REQUEST.match(s) and len(re.findall(r"[\w'-]+", s)) <= 8
+
+
+def _ruling(sentence, what):
+    """The short ruling after a topic fragment, which doesn't name the thing itself: "stop, permanently", "no,
+    never again"."""
+    s = sentence.strip()
+    return bool(STOP_CUE.search(s)) and not s.endswith("?") and not names(s, what) and \
+        not _NEVER_MIND.search(s) and len(re.findall(r"[\w'-]+", s)) <= 6
+
+
+_NEVER_MIND = re.compile(r"(?i)\bnever\s*mind\b|\bno (?:worries|problem|biggie)\b|\bforget (?:it|that)\b|"
+                         r"\bscratch that\b|\bjust kidding\b|\bnot now\b")
+
+
+def _join(found, sentences, text, what):
+    """A topic fragment and the ruling right after it are one request, which a ruling alone ("no, never again")
+    or a fragment alone ("email Sam as me?") isn't. They join only when they stand next to each other in the
+    person's own words."""
+    if not what:
+        return found
+    for i in range(len(sentences) - 1):
+        a, b = sentences[i], sentences[i + 1]
+        if (found == a or found == b or found == a + " " + b) and _topic(a) and names(a, what) and \
+                _ruling(b, what) and _plain(a + " " + b) in text:
+            return a + " " + b
+    return found
 
 
 _OBJECT = re.compile(r"(?i)\b(?:send|share|forward|mail|email|text|post)\s+(?:the|my|our|this|that|these|those|his|her|"
@@ -561,6 +647,21 @@ _TOPIC = ("about", "regarding", "concerning", "re")
 _ANY = ("any", "anything", "everything", "all", "it", "that", "this")
 
 
+def theirs(prompt, what, most=3):
+    """The person's own sentences that name the thing, for an agent whose quote didn't match: it can quote one of
+    these. Only the person's own words, never pasted or reported ones."""
+    if prompt is None or not what:
+        return []
+    found = own(prompt)
+    text = _plain(_QUOTES.sub(" ", said._COMMENT.sub(" ", _mine(prompt))))
+    out = []
+    for s in found:
+        joined = _join(s, found, text, what)
+        if names(joined, what) and joined not in out and not any(joined in o for o in out):
+            out = [o for o in out if o not in joined] + [joined]
+    return [clean(x) for x in out[:most]]
+
+
 def hear(op, quote, what, tools, prompt):
     """What the host hears in a stop or allow call: (verdict, the person's sentence or None, why).
 
@@ -571,11 +672,16 @@ def hear(op, quote, what, tools, prompt):
     sentence = _find(quote, prompt, what)
     if sentence is None:
         return "refused", None, "pasted"
+    partial = False
     if not names(sentence, what, tools):
-        return "refused", sentence, "unnamed"
+        if op != "stop" or not _partly(sentence, what, tools):
+            return "refused", sentence, "unnamed"
+        partial = True  # the agent's label says more than the person did: block the tool's part and ask
     asked, polite = _polite(sentence)
     if not polite and _question(sentence):
         return "refused", sentence, "question"
+    # A request with a tag ("..., ok?") is firm when it tells; one that states ("you never email, right?") asks.
+    tagged = bool(_TAG.search(sentence)) and not _TELLS.match(asked)
     if _NOT_A_REQUEST.search(asked):
         return "refused", sentence, "not_a_request"
     if op == "allow":
@@ -594,6 +700,8 @@ def hear(op, quote, what, tools, prompt):
         return "held", sentence, "unclear"
     if _FOR_A_WHILE.search(sentence) and not _PERMANENT.search(sentence):
         return "held", sentence, "for_a_while"
+    if partial or tagged:
+        return "held", sentence, "partial" if partial else "tagged"
     return "stop", sentence, None
 
 
