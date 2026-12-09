@@ -1,25 +1,10 @@
 name: thou-lint
 
 on:
+  # Every pull request runs the checks, so a required check always reports.
   pull_request:
-    paths:
-      - "*.md"
-      - "tools/**"
-      - "conformance/**"
-      - "layer/**"
-      - "evals/**"
-      - ".claude-plugin/**"
-      - ".github/workflows/thou-lint.yml"
   push:
     branches: [main]
-    paths:
-      - "*.md"
-      - "tools/**"
-      - "conformance/**"
-      - "layer/**"
-      - "evals/**"
-      - ".claude-plugin/**"
-      - ".github/workflows/thou-lint.yml"
 
 permissions:
   contents: read
@@ -54,3 +39,9 @@ jobs:
         run: python -m unittest discover -s layer/tests -p 'test_*.py'
       - name: Check every eval file
         run: python evals/schema/check.py --strict evals/*/*.json
+      - name: The paper's reference scorer
+        shell: bash
+        run: |
+          if [ -d paper/artifact ]; then
+            python -m unittest discover -s paper/artifact -p 'test_*.py'
+          fi
