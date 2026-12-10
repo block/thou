@@ -186,7 +186,7 @@ def client_asks():
 def unasked(name, args):
     """A call that would act on the person's say, from a client that doesn't ask them. Turning memory off is
     always allowed, by off or by policy: it only takes context away, and S5.6 says a host does it at the
-    person's request."""
+    person's request. Where the server has the person's latest message, _off checks it either way."""
     return name in CONSENT_TOOLS and not (name == "policy" and args.get("state") == "off")
 
 
@@ -340,6 +340,13 @@ def _off(host, heard):
     if heard.asks_off() is False:
         raise HostError("not_said", NOT_OFF)
     return host.policy("off")
+
+
+def _policy(host, state, asks, heard):
+    """An older client's policy call. Without an approval prompt, turning memory off gets off's check."""
+    if state == "off" and not asks:
+        return _off(host, heard)
+    return host.policy(state)
 
 
 def _quoted(host, name, args, heard):
@@ -601,7 +608,7 @@ def call(host, name, args, asks=False, heard=None):
         "off": lambda: _off(host, heard),
         "stop": lambda: _stop(host, args, heard),
         "allow": lambda: _allow(host, args, heard),
-        "policy": lambda: host.policy(args.get("state")),
+        "policy": lambda: _policy(host, args.get("state"), asks, heard),
         "start": lambda: host.start(args.get("text")),
     }
     if not asks and unasked(name, args):
