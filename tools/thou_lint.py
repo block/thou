@@ -204,6 +204,7 @@ def check_policy(rep, root):
 
 
 HASH_RE = re.compile(r"[0-9a-f]{16,64}")
+NAME_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # an item's id or method: a name, never a sentence
 SALT_RE = re.compile(r"(?:[0-9a-f]{2}){16,32}")  # 16 to 32 bytes, in hex
 MOST_FORGOTTEN = 500
 
@@ -243,6 +244,10 @@ def check_forgotten(rep, root):
             continue
         if not all(isinstance(item[k], str) and item[k] for k in ("id", "method")):
             rep.error(rel, "item %d: id and method must be strings (S10.1)" % number)
+        elif not all(NAME_TOKEN_RE.fullmatch(item[k]) for k in ("id", "method")):
+            rep.warn(rel, "item %d: id and method should be short names, at most 64 letters, digits, '.', '_' or '-', "
+                          "such as thou-stems-1. A space or a long value may be words about the person, which "
+                          "forgotten.json must not hold (S10.1)" % number)
         if not isinstance(item["at"], str) or not rfc3339(item["at"]):
             rep.error(rel, "item %d: at must be RFC 3339 UTC with Z, such as 2026-11-20T15:30:00Z (S10.1)" % number)
         lines = item["lines"]
@@ -271,7 +276,11 @@ def list_entries(rep, root, folder, name_re, name_rule):
         rel = folder + "/" + name
         if name.startswith("."):
             continue
-        mode = os.lstat(os.path.join(path, name)).st_mode
+        try:
+            mode = os.lstat(os.path.join(path, name)).st_mode
+        except OSError as exc:
+            rep.error(rel, "cannot stat: %s" % exc.strerror)
+            continue
         if stat.S_ISLNK(mode):
             rep.error(rel, "symlink inside the store (hosts must not follow it)")
         elif not name_re.fullmatch(name):
@@ -403,20 +412,58 @@ def check_refusals(rep, records):
                          % other["name"])
 
 
+def first(entries, test):
+    """The journal line number of the first entry that passes test, or None."""
+    return next((e["line"] for e in entries if test(e)), None)
+
+
 def check_decisions(rep, records, entries):
-    """S7.3: every decision, and the content change of every acceptance, has a journal entry."""
+    """S7.3 and S8.6: every decision, and the content change of every acceptance, has a journal entry, the
+    decision first. A host that journals a decision has also set decided-at."""
     for record in records:
         status = record["fields"].get("status") if record["valid"] else None
         if status not in ("accepted", "refused"):
             continue
         rel = "proposals/" + record["name"]
-        if not any(e["path"] == rel and e["change"] == status and e["authority"] == "person direct"
-                   for e in entries):
+        decision = first(entries, lambda e: e["path"] == rel and e["change"] == status
+                         and e["authority"] == "person direct")
+        if decision is None:
             rep.warn(rel, "no journal entry records this decision (S7.3); "
                           "expected only if the person edited the file by hand")
-        if status == "accepted" and not any(e["authority"] == "accepted proposal " + record["id"]
-                                            for e in entries):
+        elif "decided-at" not in record["fields"]:
+            rep.warn(rel, "journal.md line %d records this decision, but the proposal has no decided-at, which a "
+                          "host sets with the status (S8.6)" % decision)
+        if status != "accepted":
+            continue
+        change = first(entries, lambda e: e["authority"] == "accepted proposal " + record["id"])
+        if change is None:
             rep.warn(rel, "no journal entry records the change this proposal made (S7.3)")
+        elif decision is not None and change < decision:
+            rep.warn(rel, "journal.md records the change this proposal made, on line %d, before the decision, on "
+                          "line %d; a host appends the decision first (S8.6)" % (change, decision))
+
+
+EDGE_MARKS = "\"'.,;:!?()[]*_`#>-\u2018\u2019\u201c\u201d"
+FEWEST_WORDS = 3  # a shorter line, such as "## On email", is too often part of a description
+
+
+def words_of(text):
+    """The words of a line, in one case and form, without the marks at their edges: list marks, quotes, end
+    punctuation."""
+    found = (word.strip(EDGE_MARKS) for word in normalize(text).casefold().split())
+    return tuple(word for word in found if word)
+
+
+def check_receipts(rep, entries, texts):
+    """S7.1 and HOST.md H4.2: an entry describes the change and never copies the content. A change that holds a
+    whole line of the store, of three words or more, copies it. Lint can only see the content still in the store."""
+    lines = {words for text in texts for words in map(words_of, text.split("\n")) if len(words) >= FEWEST_WORDS}
+    for entry in entries:
+        words = words_of(entry["change"])
+        if any(words[start:end] in lines for start in range(len(words))
+               for end in range(start + FEWEST_WORDS, len(words) + 1)):
+            rep.warn("journal.md", "line %d: the change holds a whole line of the store's content; an entry "
+                                   "describes the change and never copies the content (S7.1)" % entry["line"])
 
 
 def check_journal(rep, root):
@@ -435,7 +482,8 @@ def check_journal(rep, root):
         if problem:
             rep.error("journal.md", "line %d: %s" % (number, problem))
         else:
-            entries.append({"path": parts[1], "change": parts[2], "authority": parts[4][len("authority: "):]})
+            entries.append({"line": number, "path": parts[1], "change": parts[2],
+                            "authority": parts[4][len("authority: "):]})
             if parts[1] == "rules.md" and entries[-1]["authority"].startswith("accepted proposal"):
                 rep.error("journal.md", "line %d: rules.md changes only on the person's own words, "
                                         "never by an accepted proposal (S11.5)" % number)
@@ -464,11 +512,12 @@ def journal_problem(parts):
 
 
 def check_rules(rep, root):
-    """S11: rules.md. A host keeps a line it can't parse and doesn't apply it, so the person should hear (S11.4)."""
+    """S11: rules.md. A host keeps a line it can't parse and doesn't apply it, so the person should hear (S11.4).
+    Return the words of each rule."""
     text = read_text(rep, root, "rules.md")
     if text is None:
-        return
-    seen = {}
+        return []
+    seen, said = {}, []
     for number, line in enumerate(text.split("\n"), 1):
         line = line[:-1] if line.endswith("\r") else line  # one CR before the LF isn't part of the line (S11.1)
         if not line.startswith("- "):
@@ -479,6 +528,7 @@ def check_rules(rep, root):
             continue
         rep.counts["rules"] += 1
         kind, what, tools, since, asked, words = found.groups()
+        said.append(words)
         if not what:
             rep.warn("rules.md", "line %d: the rule doesn't say what it is about (S11.1)" % number)
         elif what != what.lower():
@@ -494,6 +544,7 @@ def check_rules(rep, root):
             rep.warn("rules.md", "line %d: a second rule on %r, after line %d; hosts apply both (S11.3)"
                      % (number, key, seen[key]))
         seen.setdefault(key, number)
+    return said
 
 
 def count_watches(text):
@@ -527,30 +578,32 @@ def lint(root):
         return rep
     rep.present = True
     check_policy(rep, root)
-    read_text(rep, root, "me.md")
+    texts = [read_text(rep, root, "me.md")]
     if os.path.lexists(os.path.join(root, LOCK)):
         rep.note(LOCK, "the store lock exists: a host is writing, or one stopped without removing it. "
                        "If no host is writing, the person can delete it (S8.3)")
     for folder in ("topics", "projects"):
         names = list_entries(rep, root, folder, NAME_RE, NAME_RULE)
         rep.counts[folder] = len(names)
-        for name in names:
-            read_text(rep, root, folder + "/" + name)
+        texts.extend(read_text(rep, root, folder + "/" + name) for name in names)
     names = list_entries(rep, root, "proposals", ANY_MD_RE, "<name>.md")
     rep.counts["proposals"] = len(names)
     records = [check_proposal(rep, root, name) for name in names]
+    texts.extend(record["body"] for record in records)
     if os.path.lexists(os.path.join(root, "watches.md")):
         text = read_text(rep, root, "watches.md")
+        texts.append(text)
         if text is not None:
             rep.counts["watches"] = count_watches(text)
     if os.path.lexists(os.path.join(root, "rules.md")):
-        check_rules(rep, root)
+        texts.extend(check_rules(rep, root))
     entries = []
     if os.path.lexists(os.path.join(root, "journal.md")):
         entries = check_journal(rep, root)
     check_forgotten(rep, root)
     check_refusals(rep, records)
     check_decisions(rep, records, entries)
+    check_receipts(rep, entries, [text for text in texts if text is not None])
     return rep
 
 

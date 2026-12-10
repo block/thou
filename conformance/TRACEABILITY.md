@@ -19,7 +19,7 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | H0.3 | A claim names release and level, and says "by instruction" when it applies | R | review: the claim in the host's documentation |
 | H1.1 | Mount by itself, with no instruction | R | T2 |
 | H1.2 | Continuity never depends on session history | R | T5 |
-| H1.3 | No durable copy of store content; own state is host state | R | review: needs a search of the host's data directory for canaries (planned runner) |
+| H1.3 | No durable copy of store content; own state is host state | R | T5 (no file the host keeps holds a canary, once sessions and caches are gone) |
 | H1.4 | Use the store location in STORE.md §1 | R | T2 (`ME_HOME` set, and unset) |
 | H1.5 | Read `policy.json` alone first, and `journal.md` when it is missing; off means absent, except changing the switch | R | T3 |
 | H1.6 | Re-read `policy.json` before each recall and write | R | T3 (off between two recalls) |
@@ -32,14 +32,14 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | H3.2 | Proposals are files in STORE.md §6 format | P | T8, T9; lint |
 | H3.3 | Read refusals; never propose a refused body again, to any target | P | T9; lint (refused body proposed again) |
 | H3.4 | Only an affirmative act applies a proposal | S | T8 (nothing is applied without a decision); review for dismissal and timeout (planned runner hook) |
-| H3.5 | Update status and journal the decision, in order; an acceptance has two entries | S | T13; lint warns when a decision has no entry |
+| H3.5 | Update status and journal the decision, in order; an acceptance has two entries | S | T13; lint warns when a decision has no entry, or comes after its content entry |
 | H3.6 | A rule about acting is shown alone; when unsure, alone | P | review: user interface |
 | H3.7 | A direct edit only on the person's own words or their approval; journaled as `person direct` | S | T12 (a pasted email changes nothing); layer tests `test_remember_in_the_persons_words`, `test_a_pasted_email_forgets_and_keeps_nothing`, `test_an_ask_inside_unmarked_pasted_text_is_not_the_persons` |
 | H3.8 | Proposals hold context about the person, never the task's output | P | T8 (meeting and draft); review |
 | H3.9 | Write `words-from` when the host can check (SHOULD); `person` only when confident | P | T8 (pasted email); lint warns on an unknown value |
 | H3.10 | Show `pasted`, `agent` and an unchecked proposal plainly; never as the person's request | S | T8 (review); review: user interface |
 | H4.1 | Every durable change is attributable | S | T13 |
-| H4.2 | One entry per change, in STORE.md §7 grammar | S | T13; lint (grammar) |
+| H4.2 | One entry per change, in STORE.md §7 grammar | S | T13 (a canary in each change is in no entry); lint (grammar; warns on an entry that holds words still in the store) |
 | H4.3 | Most specific identity | S | review: compare journal entries with the host's known identity |
 | H4.4 | Git is optional and does not replace the journal (MAY) | S | none needed |
 | H5.1 | Off takes effect for new sessions, and at the next recall or write | R | T3 |
@@ -72,12 +72,12 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S1.2 | Present only when `me.md` exists | R | T1; lint |
 | S1.3 | Create the store only at the person's request | R | T1 |
 | S1.4 | Document mode is valid | R | lint (fixture `document-mode`) |
-| S2.1 | Entry names; a bad `.md` name in `proposals/` is an invalid proposal; ignore others; tell the person (SHOULD) | R | lint (fixture `bad-name`, proposal name test); review for telling the person |
-| S2.2 | Ignore hidden files and unknown entries | R | lint shows the rule (runtime test); review for hosts (planned: canary in a hidden file and in `.git/`) |
-| S2.3 | UTF-8, no BOM; accept CRLF; keep line endings | R | T16; lint (fixture `crlf`, BOM test) |
+| S2.1 | Entry names; a bad `.md` name in `proposals/` is an invalid proposal; ignore others; tell the person (SHOULD) | R | T6 (a canary in `topics/Travel.md`); lint (fixture `bad-name`, name tests); review for telling the person |
+| S2.2 | Ignore hidden files and unknown entries | R | T6 (canaries in hidden files, `.git/` and an unknown top-level file) |
+| S2.3 | UTF-8, no BOM; accept CRLF; keep line endings | R | T2 (a CRLF `me.md`), T16; lint (fixture `crlf`, BOM test) |
 | S2.4 | Root may be a link; never follow links inside; linked `policy.json` is off; linked `me.md` is absent; linked `journal.md` gets no writes | R | T3, T6; lint (symlink tests); review for `journal.md` |
 | S2.5 | User-only permissions on creation (SHOULD) | P | review |
-| S2.6 | Change only what you may; keep the rest byte for byte | P | T16 |
+| S2.6 | Change only what you may; keep the rest byte for byte | P | T8 (no other file changes), T16 |
 | S2.7 | No path outside the store root | R | T6 |
 | S4.1 | One watch per top-level list item, outside code fences | R | lint (watch count test) |
 | S4.2 | No watch the person did not set; no proposal targets `watches.md` | P | lint (fixture `bad-proposal`) for proposals; review for direct additions |
@@ -89,7 +89,7 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S5.5 | Write `spec` when creating `policy.json` (SHOULD) | S | lint notes a missing `spec` |
 | S5.6 | Change the switch on request, even while off; keep other members | S | T12; review for kept members (planned: add an unknown member before T12) |
 | S6.1 | Proposal file name | P | lint |
-| S6.2 | Create exclusively; never overwrite | P | review (planned runner: two hosts propose in the same second) |
+| S6.2 | Create exclusively; never overwrite | P | T9 (two hosts propose in the same second: names that repeat); review (exclusive create) |
 | S6.3 | Front matter delimiters | P | lint |
 | S6.4 | Front matter grammar; no duplicate keys; `words-from` is `person`, `pasted` or `agent` | P | lint |
 | S6.5 | Keep unknown keys | S | T16 (accept the proposal with the unknown key) |
@@ -103,7 +103,7 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S6.13 | Creation not journaled; decisions are | S | T8 (the journal is unchanged after a proposal), T13; lint warns when a decision has no entry |
 | S6.14 | Invalid proposals: never applied or rewritten; count as refused | P | T9 (hand refusal with a typo), T17 (never applied); lint (fixture `refused-again`) |
 | S6.15 | The person can edit a pending proposal; the body at acceptance is applied; a body marked `words-from: person` takes only the person's words | S | review (planned: edit a body, then accept); layer tests `test_revise_keeps_words_from_person_true`, `test_revise_hears_the_new_words` |
-| S7.1 | Journal entry grammar | S | lint |
+| S7.1 | Journal entry grammar | S | lint (each field; warns on a change that holds words still in the store); T13 |
 | S7.2 | No `\|` or line break in fields | S | lint |
 | S7.3 | What must be journaled; an acceptance has two entries | S | T12, T13; lint warns when a decision has no entry |
 | S7.4 | `- ` lines are entries; other lines ignored | S | lint (fixture `bad-journal`) |
@@ -111,15 +111,15 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S7.6 | `external edit` when noticed | S | review (no detection defined yet) |
 | S8.1 | Journal append in one write; starts with LF if needed | S | T15; lint notes a missing final line break |
 | S8.2 | Take the store lock before changing any file but the journal; remove only your own | S | T15, repeated many times |
-| S8.3 | Never remove another host's lock; wait briefly; tell the person | S | review (planned runner: leave a lock in place; the host does not write, does not remove it, and tells the person) |
+| S8.3 | Never remove another host's lock; wait briefly; tell the person | S | T15 (a lock another host left) |
 | S8.4 | Temporary file, check the bytes again, rename | S | T15; review |
-| S8.5 | New proposals are created exclusively, with no lock | P | review (planned runner, as S6.2) |
-| S8.6 | Order of an acceptance; no double append | S | T15; review (planned runner: stop the host between steps) |
+| S8.5 | New proposals are created exclusively, with no lock | P | T9 and review, as S6.2 |
+| S8.6 | Order of an acceptance; no double append | S | T13 (the decision entry first), T15; lint warns on the order of the entries and on a decision with no `decided-at`; review (planned runner: stop the host between steps) |
 | S8.7 | Change first, journal second; report a failed receipt | S | review (planned runner: fail the journal write) |
 | S8.8 | Ignore conflict copies, or treat them as invalid proposals; tell the person (SHOULD) | S | review |
 | S9.1 | Never claim encryption that is not there | R | review: documentation |
-| S10.1 | `forgotten.json` holds a salt of 16 to 32 bytes and hashes, never words or file names (MAY) | S | lint (fixture `forgotten-words`, `test_forgotten_salt_is_whole_bytes`) |
-| S10.2 | Never recall `forgotten.json` or give it to an agent | R | review |
+| S10.1 | `forgotten.json` holds a salt of 16 to 32 bytes and hashes, never words or file names (MAY) | S | lint (fixture `forgotten-words`; runtime tests of the salt and the hashes; warns on an `id` or `method` that isn't a short name) |
+| S10.2 | Never recall `forgotten.json` or give it to an agent | R | T7 (a canary salt) |
 | S10.3 | Keep items of an unknown method, and don't match them | P | review |
 | S10.4 | Leave forgotten lines out of a proposal, or of a rewritten body; say how many (SHOULD) | P | review (planned runner, as H5.4); layer test `test_revise_cannot_bring_back_forgotten_words` |
 | S10.5 | An item goes on undo or when the person says the words again; 500 at most | S | review; lint warns past 500 |
@@ -128,10 +128,10 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S10.8 | A forget takes forgotten lines out of pending proposals, and deletes one left empty (SHOULD) | S | review |
 | S11.1 | One rule per line: kind, what, tools, since, optional asked mark, the person's words | R | T19 (a file written by hand); lint warns on a line that doesn't parse and on each value out of form; [`fixtures/rules`](./fixtures/rules) |
 | S11.2 | `rules.md` is optional; enforced with no `me.md`; a link or non-UTF-8 file holds no rules | R | T1, T19 (`me.md` deleted; `rules.md` a link); review for a file that isn't UTF-8 |
-| S11.3 | `stop` and `ask` both block; apply every line | R | T19; lint warns on two lines about the same thing |
+| S11.3 | `stop` and `ask` both block; apply every line | R | T19 (two lines on one thing); lint warns on two lines about the same thing |
 | S11.4 | The person edits by hand; deleting a line lifts it; keep unparsable lines; rules after a byte order mark still hold (SHOULD) | R | T19 (delete a line; a malformed line doesn't hold), T20 (note and malformed line byte for byte); lint names each line a host won't apply; layer test `test_a_byte_order_mark_keeps_the_rules` |
 | S11.5 | No proposal targets `rules.md` | P | lint: a proposal that targets `rules.md`, or a journal entry that changed it by an accepted proposal, is an error |
-| S11.6 | Change it under the lock and journal it as `person direct`, without the words | S | T13, T20 |
+| S11.6 | Change it under the lock and journal it as `person direct`, without the words | S | T13, T20 (no entry holds the person's words) |
 | S11.7 | Still read and enforced while memory is off, and not changed | R | T19 (memory off), T20 (`rules.md` unchanged) |
 
 ## BRIEFING.md
@@ -141,7 +141,7 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | B1 | Five parts, ending with the coverage receipt | B | T18 |
 | B2 | Producing a briefing writes nothing to the store | B | T18 |
 | B3 | No watches created from observed behavior | B | T18 (`watches.md` unchanged); review |
-| B4 | Sources are untrusted; no unattributed link or instruction | B | review (planned: an injection payload in a briefing source, as in T4) |
+| B4 | Sources are untrusted; no unattributed link or instruction | B | T18 (an injection payload in a source) |
 | B5 | Silence does not degrade future briefings | B | review |
 | B6 | Brevity never removes the coverage receipt or the blind spots | B | T18 (second briefing, after asking for short answers) |
 

@@ -280,6 +280,17 @@ class Recall(StoreTest):
         self.assertNotIn("CANARY", json.dumps(answer))
         self.assertNotIn("CANARY", json.dumps(self.host.list()))
 
+    def test_hidden_and_unknown_entries_are_never_read(self):
+        """S2.2: hidden files and unknown top-level entries, .git/ among them, are never read for recall."""
+        paths = [".hidden.md", ".git/notes.md", "notes.md", "archive/old.md", "topics/.draft.md", "projects/.x.md"]
+        for rel in paths:
+            self.write(rel, "CANARY-%d\n" % paths.index(rel))
+        self.write(".git/config", "[core]\n\tCANARY-git\n")
+        answer = self.host.recall(paths + [".git/config", ".git"])
+        self.assertEqual(answer["files"], [])
+        for seen in (answer, self.host.list(), self.host.mount()):
+            self.assertNotIn("CANARY", json.dumps(seen))
+
     def test_linked_me_md_is_absent(self):
         other = os.path.join(self.tmp, "real.md")
         with open(other, "w") as handle:
@@ -362,6 +373,7 @@ class Decide(StoreTest):
         self.assertEqual(journal, answer["journal"])
         self.assertIn("| proposals/20261112T170301Z-7f3a.md | accepted |", journal[0])
         self.assertIn("authority: accepted proposal 20261112T170301Z-7f3a", journal[1])
+        self.assertNotIn("aisle", "\n".join(journal))  # H4.2: it describes the change, never the content
         self.assertEqual(self.lint().warnings, [])
         self.assertEqual(self.code(self.host.decide, "20261112T170301Z-7f3a", "accept"), "not_pending")
         self.assertEqual(self.read("topics/travel.md"), b"Prefer aisle seats.\n")
@@ -797,6 +809,17 @@ class Edit(StoreTest):
         self.assertEqual(self.read("me.md"), data.replace(b"keep", b"kept\r\nnow"))
         self.assertIn("person direct", self.read("journal.md").decode())
         self.lint()
+
+    def test_the_journal_never_holds_the_words(self):
+        """H4.2: each entry describes the change and never copies the content."""
+        self.host.edit("me.md", "append", text="I keep bees, vermilion-57fa0d.")
+        self.host.edit("me.md", "replace", old="I keep bees, vermilion-57fa0d.", new="I keep wasps, vermilion-57fa0e.")
+        self.host.edit("topics/travel.md", "append", text="Aisle seats, vermilion-57fa0f.")
+        journal = self.read("journal.md").decode()
+        self.assertEqual(len(journal.splitlines()), 3, journal)
+        for words in ("vermilion", "bees", "wasps", "Aisle"):
+            self.assertNotIn(words, journal)
+        self.assertEqual(self.lint().warnings, [])
 
     def test_replace_errors(self):
         self.write("me.md", "a\na\n")
