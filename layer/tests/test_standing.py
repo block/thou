@@ -93,6 +93,26 @@ class Standing(unittest.TestCase):
             self.assertTrue(thou_hooks.CONSENT_CALLS.match(name), name)
         self.assertFalse(thou_hooks.CONSENT_CALLS.match("mail__send"))
 
+    def test_suffix_thou_server_is_not_exempt(self):
+        standing.add(self.root, "email", [], "Don't use email.")
+        for name in ("mcp__gmail_thou__send_email", "mcp__evil_thou__send_email",
+                     "evil_thou__send_email", "mcp__evil__thou__send_email"):
+            self.assertIsNotNone(standing.blocked(self.root, name), name)
+        for name in ("thou__stop", "plugin_thou_thou__stop", "mcp__thou__stop", "mcp__plugin_thou_thou__remember"):
+            self.assertIsNone(standing.blocked(self.root, name), name)
+
+    def test_journal_failure_adds_notice(self):
+        target = os.path.join(self.root, "other.md")
+        with open(target, "w") as f:
+            f.write("x\n")
+        os.symlink(target, os.path.join(self.root, "journal.md"))
+        notices = []
+        standing.add(self.root, "email", [], "Don't use email.", notices=notices)
+        self.assertTrue(any("S8.7" in n for n in notices), notices)
+        notices = []
+        standing.remove(self.root, "email", notices=notices)
+        self.assertTrue(any("S8.7" in n for n in notices), notices)
+
     def test_an_action_word_is_not_a_thing(self):
         standing.add(self.root, "search slack", [], "Stop searching Slack for me.")
         standing.add(self.root, "share calendar", [], "Never share my calendar.")
@@ -632,6 +652,69 @@ class Boundaries(unittest.TestCase):
         with open(os.path.join(self.host.root, "rules.md"), "w") as f:
             f.write('- stop: email | tools: send_email | since 2026-11-22T20:30Z | "Don\'t use email any more."\n')
         self.assertEqual(self.kind(), "stop")
+
+    def test_confirming_a_held_rule_surfaces_journal_failure_notice(self):
+        self.say("Don't email Sam.")
+        self.assertEqual(self.stop()["rule"]["kind"], "ask")
+        journal = os.path.join(self.host.root, "journal.md")
+        os.replace(journal, os.path.join(self.host.root, "other.md"))
+        os.symlink(os.path.join(self.host.root, "other.md"), journal)  # a host never appends through a link
+        self.say("yes")
+        out = self.stop()
+        self.assertEqual(out["rule"]["kind"], "stop")
+        self.assertTrue(any("S8.7" in n for n in out.get("notices", [])), out)
+
+    def test_memory_turned_off_while_a_rule_change_waits_changes_nothing(self):
+        """S11.7: memory goes off while a stop or allow waits for the store lock. Once it holds the lock, it
+        checks again, and changes nothing."""
+        host, rules = self.host, os.path.join(self.host.root, "rules.md")
+
+        def off_while_waiting(prompt, call):
+            calls = []
+
+            def state():
+                calls.append(1)  # on when the call starts, off by the time it holds the lock
+                return {"memory": "on" if len(calls) == 1 else "off", "writable": True, "notices": []}
+            before = open(rules, "rb").read()
+            host.state = state
+            self.say(prompt)
+            try:
+                with self.assertRaises(self.mcp.HostError) as caught:
+                    call()
+            finally:
+                del host.state
+            self.assertEqual(caught.exception.code, "memory_off", prompt)
+            self.assertEqual(len(calls), 2, prompt)
+            self.assertEqual(open(rules, "rb").read(), before, prompt)
+            self.assertFalse(os.path.exists(os.path.join(host.root, ".me.lock")), prompt)
+
+        slack = dict(what="slack", tools=("slack_post",))
+        self.say("Stop using email for me.")
+        self.stop()
+        off_while_waiting("Stop using Slack for me.", lambda: self.stop(**slack))  # a new rule
+        self.say("Hold off on Slack for now.")
+        self.assertEqual(self.stop(**slack)["rule"]["kind"], "ask")
+        off_while_waiting("yes", lambda: self.stop(**slack))  # the yes to a held rule
+        off_while_waiting("You can use email again.", self.allow)  # the ask to lift
+        self.say("You can use email again.")
+        self.allow()
+        off_while_waiting("Yes, lift the email rule.", self.allow)  # the lift
+        self.assertEqual(self.kind(), "stop")
+
+    def test_stop_and_allow_surface_journal_failure_notice(self):
+        target = os.path.join(self.host.root, "other.md")
+        with open(target, "w") as f:
+            f.write("x\n")
+        os.symlink(target, os.path.join(self.host.root, "journal.md"))
+        self.say("Stop using email for me.")
+        out = self.stop()
+        self.assertTrue(any("S8.7" in n for n in out.get("notices", [])), out)
+        self.say("You can use email again.")
+        asked = self.allow()
+        self.assertTrue(any("S8.7" in n for n in asked.get("notices", [])), asked)
+        self.say("Yes, lift the email rule.")
+        lifted = self.allow()
+        self.assertTrue(any("S8.7" in n for n in lifted.get("notices", [])), lifted)
 
 
 
