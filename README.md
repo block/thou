@@ -198,4 +198,4 @@ Every protocol document listed below starts with a status line. There are three 
 
 The thou protocol is an experimental draft, not a stable standard yet. Releases are tagged `vX.Y.Z`, and a host that claims conformance names the release and the level it follows. Changes are in [CHANGELOG.md](./CHANGELOG.md).
 
-If you build agents, read the spec and serve a store. If you use them, say **"Set up my me.md."** and tell us where it falls short. Every change gets the same test: does it give the person more say? Governance is in [GOVERNANCE.md](./GOVERNANCE.md). The license is [Apache 2.0](./LICENSE).
+If you build agents, read the spec and serve a store. If you use them, say **"Set up my me.md."** and tell us where it falls short. Every change gets the same test: does it give the person more say? To contribute, read [CONTRIBUTING.md](./CONTRIBUTING.md). Governance is in [GOVERNANCE.md](./GOVERNANCE.md). The license is [Apache 2.0](./LICENSE).
