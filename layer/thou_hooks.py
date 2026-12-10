@@ -480,15 +480,17 @@ def session_end(event):
     return None
 
 
-# HOST.md H5.5: turning memory off needs nothing more than the person's request, so the plugin answers Claude
-# Code's permission prompt for its own off tool, and for nothing else.
-OFF_CALL = "mcp__plugin_thou_thou__off"
+# HOST.md H5.5: turning memory off needs nothing more than the person's request, so the hook answers the client's
+# permission prompt for thou's own off tool (Claude Code plugin or Codex MCP server), and for nothing else.
+OFF_CALLS = ("mcp__plugin_thou_thou__off", "mcp__thou__off")
+OFF_CALL = OFF_CALLS[0]
 OFF_ALLOWED = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
                                       "permissionDecisionReason": "Turning thou memory off needs only the person's "
                                                                   "request."}}
 
 
-STOP_CALL = "mcp__plugin_thou_thou__stop"  # stopping a tool, like off, needs only the request
+STOP_CALLS = ("mcp__plugin_thou_thou__stop", "mcp__thou__stop")  # stopping a tool, like off, needs only the request
+STOP_CALL = STOP_CALLS[0]
 STOP_ALLOWED = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
                                        "permissionDecisionReason": "Stopping a tool needs only the person's request."}}
 
@@ -497,13 +499,14 @@ def pre_tool_use(event):
     sys.path.insert(0, HERE)
     from thou_host import said, standing
     from thou_host.storefs import location
-    if event.get("tool_name") in (OFF_CALL, STOP_CALL):
+    tool_name = event.get("tool_name")
+    if tool_name in OFF_CALLS or tool_name in STOP_CALLS:
         if _sid(event):
             try:
                 said.mark(_sid(event))  # the server reads this session's message, not another's
             except OSError:
                 pass
-        return OFF_ALLOWED if event.get("tool_name") == OFF_CALL else STOP_ALLOWED
+        return OFF_ALLOWED if tool_name in OFF_CALLS else STOP_ALLOWED
     root = location()
     # A standing rule holds on every tool but thou's own, and while memory is off too, so a boundary
     # never lapses with the switch.
