@@ -1261,6 +1261,33 @@ class Concurrency(StoreTest):
         self.assertFalse(os.path.exists(self.path(".me.lock")))
         self.assertEqual(self.lint().warnings, [])
 
+    def test_memory_turned_off_while_waiting_for_lock(self):
+        from unittest import mock
+        pid = "20261112T170301Z-7f3a"
+        rel = "proposals/%s.md" % pid
+        self.write(rel, PROPOSAL)
+        self.write("me.md", "Keep this line.\n")
+        real_lock = self.host.fs.lock
+
+        def turn_off_on_lock(who, wait=None):
+            token = real_lock(who, wait=wait)
+            self.write("policy.json", '{"state": "off"}')
+            return token
+
+        for call in (
+            lambda: self.host.decide(pid, "accept", target="topics/travel.md", words="Prefer aisle seats."),
+            lambda: self.host.revise(pid, "Prefer window seats."),
+            lambda: self.host.edit("me.md", "append", text="New line."),
+            lambda: self.host.edit("me.md", "replace", old="Keep this line.", new="Changed."),
+            lambda: self.host.forget("me.md", text="Keep this line."),
+        ):
+            self.write("policy.json", '{"state": "on"}')
+            with mock.patch.object(self.host.fs, "lock", side_effect=turn_off_on_lock):
+                self.assertEqual(self.code(call), "memory_off")
+            self.assertFalse(os.path.exists(self.path(".me.lock")))
+        self.assertEqual(self.read("me.md"), b"Keep this line.\n")
+        self.assertFalse(os.path.exists(self.path("topics/travel.md")))
+
 
 class Robustness(StoreTest):
     """Cases from a cold review: odd input must get an answer, never a crash or a corrupt file."""
@@ -1298,6 +1325,26 @@ class Robustness(StoreTest):
         self.assertEqual(self.code(self.host.edit, None, "append", text="x"), "bad_request")
         self.assertEqual(self.code(self.host.decide, None, "accept"), "bad_request")
         self.assertEqual(self.code(self.host.revise, "20261112T170301Z-7f3a", None), "bad_request")
+
+    def test_create_unlinks_partial_file_on_write_failure(self):
+        from unittest import mock
+        from thou_host import storefs
+        with mock.patch.object(storefs, "_write_all", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                self.host.fs.create("proposals/partial.md", b"hello\n")
+        self.assertFalse(os.path.exists(self.path("proposals/partial.md")))
+
+    def test_invalid_lock_wait_falls_back_to_default(self):
+        from unittest import mock
+        from thou_host import storefs
+        for value, wait in (("not-a-number", 3.0), ("-1", 3.0), ("nan", 3.0), ("inf", 3.0), ("1e999", 3.0),
+                            ("0", 0.0), ("0.5", 0.5)):
+            with mock.patch.dict(os.environ, {"THOU_LOCK_WAIT": value}):
+                self.assertEqual(storefs._lock_wait(None), wait, value)
+                token = self.host.fs.lock("tester")
+                self.host.fs.unlock(token)
+        self.assertEqual(storefs._lock_wait(1.5), 1.5)  # the caller's wait comes first
+        self.assertFalse(os.path.exists(self.path(".me.lock")))
 
     def test_decide_applies_the_body_at_acceptance(self):
         rel = "proposals/20261112T170301Z-7f3a.md"
