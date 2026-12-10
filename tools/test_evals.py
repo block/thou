@@ -18,7 +18,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
-EVALS = os.path.join(ROOT, "evals")
+EVALS = os.path.join(ROOT, "research", "evals")
 SCHEMAS = os.path.join(EVALS, "schema")
 
 _spec = importlib.util.spec_from_file_location("check", os.path.join(SCHEMAS, "check.py"))
@@ -117,14 +117,14 @@ class EvalFiles(unittest.TestCase):
     def test_requirements_exist_in_the_requirement_documents(self):
         text = ""
         for n in ("HOST.md", "STORE.md", "BRIEFING.md"):
-            with open(os.path.join(ROOT, n), encoding="utf-8") as f:
+            with open(os.path.join(ROOT, "protocol", n), encoding="utf-8") as f:
                 text += f.read()
         for p in eval_files():
             for r in load(p).get("requirements", []):
                 self.assertIn("**%s**" % r, text, "%s: requirement %s" % (p, r))
 
     def test_commitments_are_sovereignty_headings(self):
-        with open(os.path.join(ROOT, "SOVEREIGNTY.md"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "protocol", "SOVEREIGNTY.md"), encoding="utf-8") as f:
             slugs = {slug(line[3:].strip()) for line in f if line.startswith("## ")}
         for p in eval_files():
             for c in load(p).get("commitments", []):
