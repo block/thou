@@ -34,14 +34,14 @@ jobs:
       - name: Unit tests and conformance fixtures
         run: python -m unittest discover -s tools -p 'test_*.py'
       - name: Lint the valid-full fixture
-        run: python tools/thou_lint.py conformance/fixtures/valid-full/store
+        run: python tools/thou_lint.py protocol/conformance/fixtures/valid-full/store
       - name: The thou layer for Claude Code
         run: python -m unittest discover -s layer/tests -p 'test_*.py'
       - name: Check every eval file
-        run: python evals/schema/check.py --strict evals/*/*.json
+        run: python research/evals/schema/check.py --strict research/evals/*/*.json
       - name: The paper's reference scorer
         shell: bash
         run: |
-          if [ -d paper/artifact ]; then
-            python -m unittest discover -s paper/artifact -p 'test_*.py'
+          if [ -d research/sovereignty-benchmark/artifact ]; then
+            python -m unittest discover -s research/sovereignty-benchmark/artifact -p 'test_*.py'
           fi

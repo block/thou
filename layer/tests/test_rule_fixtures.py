@@ -9,7 +9,7 @@ import thou_lint  # noqa: E402
 import thou_mcp  # noqa: E402
 from thou_host import standing  # noqa: E402
 
-FIXTURES = os.path.join(HERE, os.pardir, "conformance", "rules")
+FIXTURES = os.path.join(HERE, os.pardir, "protocol", "conformance", "rules")
 STATE = {"stop": "firm", "ask": "held", None: "none"}
 EXPECTS = {"unchanged", "firm", "held", "not-firm", "lifted"}
 
