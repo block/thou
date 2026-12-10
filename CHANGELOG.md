@@ -34,6 +34,7 @@ To publish a release:
 
 ### For hosts
 
+- Research paper (Version 5.3, 9,232 arm-level trials across seven studies), companion `thou-eval/0.1` reference scorer and harness ([`research/sovereignty-benchmark/`](./research/sovereignty-benchmark/README.md)), and public write-ups for Experiments [0013](./research/experiments/0013-powered-claude-boundary-replication.md) and [0014](./research/experiments/0014-fresh-held-out-capture-check.md) (non-normative; held-out prompt banks remain unpublished).
 - Reorganized the repository into clear top-level sections: [`protocol/`](./protocol/README.md) (normative drafts, guides, design notes, and conformance), [`research/`](./research/README.md) (non-normative evaluation specs, public dev sets, and experiments), [`design/`](./design/README.md) (non-normative visual and interface explorations), [`layer/`](./layer/README.md), and [`tools/`](./tools/README.md), with a brief Simplified Technical English [`README.md`](./README.md). Path map from earlier `main` links:
   - `SOVEREIGNTY.md`, `HOST.md`, `STORE.md`, `BRIEFING.md`, `PROTOCOL.md`, `SETUP.md` -> `protocol/`
   - `CONTEXT.md`, `EXTENSIONS.md`, `FACETS.md`, `PROVENANCE.md`, `REVOCATION.md`, `SYSTEM.md` -> `protocol/notes/`

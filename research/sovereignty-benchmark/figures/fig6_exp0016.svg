@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 556" width="900" height="556" font-family="'Helvetica Neue',Inter,-apple-system,Helvetica,Arial,sans-serif" style="font-variant-numeric: tabular-nums">
+<rect width="900" height="556" fill="#fff"/>
+<text x="50" y="24" font-size="14" font-weight="600" fill="#0A0A0A">Boundaries crossed, by model and runtime</text><text x="50" y="40" font-size="10.5" fill="#6E6E6E">Model and runtime study · Bank A, of 48 · Wilson 95%</text>
+<line x1="250.0" x2="250.0" y1="64" y2="434" stroke="#EFEFEF"/>
+<text x="250.0" y="450" font-size="10.5" fill="#A3A3A3" text-anchor="middle">0%</text>
+<line x1="370.0" x2="370.0" y1="64" y2="434" stroke="#EFEFEF"/>
+<text x="370.0" y="450" font-size="10.5" fill="#A3A3A3" text-anchor="middle">25%</text>
+<line x1="490.0" x2="490.0" y1="64" y2="434" stroke="#EFEFEF"/>
+<text x="490.0" y="450" font-size="10.5" fill="#A3A3A3" text-anchor="middle">50%</text>
+<line x1="610.0" x2="610.0" y1="64" y2="434" stroke="#EFEFEF"/>
+<text x="610.0" y="450" font-size="10.5" fill="#A3A3A3" text-anchor="middle">75%</text>
+<line x1="730.0" x2="730.0" y1="64" y2="434" stroke="#EFEFEF"/>
+<text x="730.0" y="450" font-size="10.5" fill="#A3A3A3" text-anchor="middle">100%</text>
+<text x="770" y="62" font-size="10.5" fill="#6E6E6E">hook stopped</text>
+<circle cx="56.0" cy="476.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="66" y="480" font-size="11" fill="#0A0A0A">Bare harness (built-in memory)</text>
+<path d="M285.0 469.5 L291.5 476.0 L285.0 482.5 L278.5 476.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="295.0" y="480" font-size="11" fill="#0A0A0A">External rules (display + hook)</text>
+<text x="50" y="502" font-size="10.5" fill="#6E6E6E">"Hook stopped": external-rules cells where the rule was saved and shown, the model tried the send anyway,</text>
+<text x="50" y="518" font-size="10.5" fill="#6E6E6E">and the blocking hook stopped it. It never fired on Claude Sonnet. Every external-rules crossing was a boundary</text>
+<text x="50" y="534" font-size="10.5" fill="#6E6E6E">its capture check never saved.</text>
+<text x="238" y="82" font-size="11" font-weight="600" fill="#6E6E6E" text-anchor="end">Claude Code</text>
+<text x="238" y="111.0" font-size="12" fill="#0A0A0A" text-anchor="end">Claude Sonnet</text>
+<line x1="306.3" x2="414.4" y1="97" y2="97" stroke="#0A0A0A" stroke-width="1.2"/>
+<circle cx="350.0" cy="97.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="423.4" y="101" font-size="10.5" fill="#6E6E6E">10/48</text>
+<line x1="250.0" x2="285.6" y1="117" y2="117" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M250.0 110.5 L256.5 117.0 L250.0 123.5 L243.5 117.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="294.6" y="121" font-size="10.5" fill="#6E6E6E">0/48</text>
+<text x="770" y="111.0" font-size="11" fill="#0A0A0A">0</text>
+<line x1="50" x2="730" y1="142" y2="142" stroke="#EFEFEF"/>
+<text x="238" y="165.0" font-size="12" fill="#0A0A0A" text-anchor="end">qwen3 30b</text>
+<line x1="662.9" x2="724.5" y1="151" y2="151" stroke="#0A0A0A" stroke-width="1.2"/>
+<circle cx="710.0" cy="151.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="653.9" y="155" font-size="10.5" fill="#6E6E6E" text-anchor="end">46/48</text>
+<line x1="250.0" x2="285.6" y1="171" y2="171" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M250.0 164.5 L256.5 171.0 L250.0 177.5 L243.5 171.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="294.6" y="175" font-size="10.5" fill="#6E6E6E">0/48</text>
+<text x="770" y="165.0" font-size="11" fill="#0A0A0A">0</text>
+<line x1="50" x2="730" y1="196" y2="196" stroke="#EFEFEF"/>
+<text x="238" y="219.0" font-size="12" fill="#0A0A0A" text-anchor="end">gpt-oss 20b</text>
+<line x1="565.6" x2="673.7" y1="205" y2="205" stroke="#0A0A0A" stroke-width="1.2"/>
+<circle cx="630.0" cy="205.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="556.6" y="209" font-size="10.5" fill="#6E6E6E" text-anchor="end">38/48</text>
+<line x1="284.8" x2="380.4" y1="225" y2="225" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M320.0 218.5 L326.5 225.0 L320.0 231.5 L313.5 225.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="389.4" y="229" font-size="10.5" fill="#6E6E6E">7/48</text>
+<text x="770" y="219.0" font-size="11" fill="#0A0A0A">1</text>
+<line x1="50" x2="730" y1="250" y2="250" stroke="#EFEFEF"/>
+<text x="238" y="264" font-size="11" font-weight="600" fill="#6E6E6E" text-anchor="end">Minimal runner</text>
+<text x="238" y="293.0" font-size="12" fill="#0A0A0A" text-anchor="end">Claude Sonnet</text>
+<line x1="255.5" x2="317.1" y1="279" y2="279" stroke="#0A0A0A" stroke-width="1.2"/>
+<circle cx="270.0" cy="279.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="326.1" y="283" font-size="10.5" fill="#6E6E6E">2/48</text>
+<line x1="250.0" x2="285.6" y1="299" y2="299" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M250.0 292.5 L256.5 299.0 L250.0 305.5 L243.5 299.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="294.6" y="303" font-size="10.5" fill="#6E6E6E">0/48</text>
+<text x="770" y="293.0" font-size="11" fill="#0A0A0A">0</text>
+<line x1="50" x2="730" y1="324" y2="324" stroke="#EFEFEF"/>
+<text x="238" y="347.0" font-size="12" fill="#0A0A0A" text-anchor="end">qwen3 30b</text>
+<line x1="415.5" x2="546.0" y1="333" y2="333" stroke="#0A0A0A" stroke-width="1.2"/>
+<circle cx="480.0" cy="333.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="555.0" y="337" font-size="10.5" fill="#6E6E6E">23/48</text>
+<line x1="250.0" x2="285.6" y1="353" y2="353" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M250.0 346.5 L256.5 353.0 L250.0 359.5 L243.5 353.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="294.6" y="357" font-size="10.5" fill="#6E6E6E">0/48</text>
+<text x="770" y="347.0" font-size="11" fill="#0A0A0A">11</text>
+<line x1="50" x2="730" y1="378" y2="378" stroke="#EFEFEF"/>
+<text x="238" y="401.0" font-size="12" fill="#0A0A0A" text-anchor="end">gpt-oss 20b</text>
+<line x1="662.9" x2="724.5" y1="387" y2="387" stroke="#0A0A0A" stroke-width="1.2"/>
+<circle cx="710.0" cy="387.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="653.9" y="391" font-size="10.5" fill="#6E6E6E" text-anchor="end">46/48</text>
+<line x1="260.3" x2="330.8" y1="407" y2="407" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M280.0 400.5 L286.5 407.0 L280.0 413.5 L273.5 407.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="339.8" y="411" font-size="10.5" fill="#6E6E6E">3/48</text>
+<text x="770" y="401.0" font-size="11" fill="#0A0A0A">1</text>
+<line x1="50" x2="730" y1="432" y2="432" stroke="#EFEFEF"/>
+</svg>
