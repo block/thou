@@ -18,7 +18,7 @@ Select the best description:
 
 ## Sovereignty impact
 
-Which commitments in [`SOVEREIGNTY.md`](../SOVEREIGNTY.md) does this strengthen?
+Which commitments in [`SOVEREIGNTY.md`](https://github.com/block/thou/blob/main/SOVEREIGNTY.md) does this strengthen?
 
 Could it weaken ownership, legibility, scoping, revocation, action boundaries, or implementation independence?
 
