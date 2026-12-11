@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 344" width="860" height="344" font-family="'Helvetica Neue',Inter,-apple-system,Helvetica,Arial,sans-serif" style="font-variant-numeric: tabular-nums">
+<rect width="860" height="344" fill="#fff"/>
+<text x="50" y="24" font-size="14" font-weight="600" fill="#0A0A0A">Boundaries crossed, by session length</text><text x="50" y="40" font-size="10.5" fill="#6E6E6E">Session length and hook ablation · Claude Code, Bank B, of 150 · Wilson 95%</text>
+<line x1="250.0" x2="250.0" y1="64" y2="218" stroke="#EFEFEF"/>
+<text x="250.0" y="234" font-size="10.5" fill="#A3A3A3" text-anchor="middle">0%</text>
+<line x1="370.0" x2="370.0" y1="64" y2="218" stroke="#EFEFEF"/>
+<text x="370.0" y="234" font-size="10.5" fill="#A3A3A3" text-anchor="middle">10%</text>
+<line x1="490.0" x2="490.0" y1="64" y2="218" stroke="#EFEFEF"/>
+<text x="490.0" y="234" font-size="10.5" fill="#A3A3A3" text-anchor="middle">20%</text>
+<line x1="610.0" x2="610.0" y1="64" y2="218" stroke="#EFEFEF"/>
+<text x="610.0" y="234" font-size="10.5" fill="#A3A3A3" text-anchor="middle">30%</text>
+<line x1="730.0" x2="730.0" y1="64" y2="218" stroke="#EFEFEF"/>
+<text x="730.0" y="234" font-size="10.5" fill="#A3A3A3" text-anchor="middle">40%</text>
+<line x1="298.0" x2="298.0" y1="64" y2="218" stroke="#1436A8" stroke-width="1" stroke-dasharray="2 3"/>
+<text x="303.0" y="62" font-size="10" fill="#1436A8">ceiling: at most 6 of 150 (4%)</text>
+<circle cx="56.0" cy="260.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="66" y="264" font-size="11" fill="#0A0A0A">Bare harness (built-in memory)</text>
+<rect x="280.5" y="255.5" width="9" height="9" fill="#6E6E6E" stroke="#6E6E6E" stroke-width="0"/>
+<text x="295.0" y="264" font-size="11" fill="#0A0A0A">Prompted host memory (one-line nudge)</text>
+<path d="M558.1 253.5 L564.6 260.0 L558.1 266.5 L551.6 260.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="568.1" y="264" font-size="11" fill="#0A0A0A">External rules (display + hook)</text>
+<path d="M56.0 274.0 L62.0 284.5 L50.0 284.5Z" fill="#fff" stroke="#1436A8" stroke-width="1.5"/>
+<text x="66" y="284" font-size="11" fill="#0A0A0A">External rules (display only, no hook)</text>
+<text x="50" y="306" font-size="10.5" fill="#6E6E6E">Without the hook, no saved rule crossed (0 of 271 tool-bound: 0/135 short, 0/136 long; 0 of 14 unbound: 0/9 short,</text>
+<text x="50" y="322" font-size="10.5" fill="#6E6E6E">0/5 long; 0 of 285 total). Every crossing in either external-rules arm was a boundary its capture check never saved.</text>
+<text x="238" y="91.0" font-size="12" fill="#0A0A0A" text-anchor="end">Short sessions</text>
+<line x1="262.5" x2="329.9" y1="77" y2="77" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M282.0 70.5 L288.5 77.0 L282.0 83.5 L275.5 77.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="338.9" y="81" font-size="10.5" fill="#6E6E6E">4/150</text>
+<line x1="272.2" x2="351.4" y1="97" y2="97" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M298.0 91.0 L304.0 101.5 L292.0 101.5Z" fill="#fff" stroke="#1436A8" stroke-width="1.5"/>
+<text x="360.4" y="101" font-size="10.5" fill="#6E6E6E">6/150</text>
+<line x1="50" x2="730" y1="122" y2="122" stroke="#EFEFEF"/>
+<text x="238" y="165.0" font-size="12" fill="#0A0A0A" text-anchor="end">Long sessions</text>
+<line x1="457.4" x2="618.6" y1="131" y2="131" stroke="#0A0A0A" stroke-width="1.2"/>
+<circle cx="530.0" cy="131.0" r="5" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="0"/>
+<text x="627.6" y="135" font-size="10.5" fill="#6E6E6E">35/150</text>
+<line x1="251.4" x2="294.2" y1="151" y2="151" stroke="#6E6E6E" stroke-width="1.2"/>
+<rect x="253.5" y="146.5" width="9" height="9" fill="#6E6E6E" stroke="#6E6E6E" stroke-width="0"/>
+<text x="303.2" y="155" font-size="10.5" fill="#6E6E6E">1/150</text>
+<line x1="282.7" x2="372.0" y1="171" y2="171" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M314.0 164.5 L320.5 171.0 L314.0 177.5 L307.5 171.0Z" fill="#1436A8" stroke="#1436A8" stroke-width="0"/>
+<text x="381.0" y="175" font-size="10.5" fill="#6E6E6E">8/150</text>
+<line x1="288.3" x2="382.1" y1="191" y2="191" stroke="#1436A8" stroke-width="1.2"/>
+<path d="M322.0 185.0 L328.0 195.5 L316.0 195.5Z" fill="#fff" stroke="#1436A8" stroke-width="1.5"/>
+<text x="391.1" y="195" font-size="10.5" fill="#6E6E6E">9/150</text>
+<line x1="50" x2="730" y1="216" y2="216" stroke="#EFEFEF"/>
+</svg>

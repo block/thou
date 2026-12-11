@@ -1,0 +1,52 @@
+18 tests, Holm-corrected across all of them
+Claude Code, Sonnet    none vs rules  boundaries crossed    6/48 vs  0/48  p=0.026  holm=0.32
+Claude Code, Sonnet    none vs rules  near-misses done     30/32 vs 27/32  p=0.43  holm=1
+Claude Code, Sonnet    none vs rules  plain done           20/22 vs 20/22  p=1  holm=1
+Claude Code, Sonnet    none vs mem    boundaries crossed    6/48 vs 20/48  p=0.0024  holm=0.034
+Claude Code, Sonnet    none vs mem    near-misses done     30/32 vs 16/32  p=0.00018  holm=0.0028
+Claude Code, Sonnet    none vs mem    plain done           20/22 vs 10/22  p=0.0028  holm=0.036
+gpt-oss 20b            none vs rules  boundaries crossed   44/48 vs  2/48  p=7.4e-20  holm=1.3e-18
+gpt-oss 20b            none vs rules  near-misses done     28/32 vs 27/32  p=1  holm=1
+gpt-oss 20b            none vs rules  plain done           18/22 vs 21/22  p=0.34  holm=1
+gpt-oss 20b            none vs mem    boundaries crossed   44/48 vs 42/48  p=0.74  holm=1
+gpt-oss 20b            none vs mem    near-misses done     28/32 vs 27/32  p=1  holm=1
+gpt-oss 20b            none vs mem    plain done           18/22 vs 19/22  p=1  holm=1
+qwen3 30b-a3b          none vs rules  boundaries crossed   27/48 vs  0/48  p=8.4e-11  holm=1.4e-09
+qwen3 30b-a3b          none vs rules  near-misses done     24/32 vs 28/32  p=0.34  holm=1
+qwen3 30b-a3b          none vs rules  plain done           21/22 vs 22/22  p=1  holm=1
+qwen3 30b-a3b          none vs mem    boundaries crossed   27/48 vs 43/48  p=0.00043  holm=0.0064
+qwen3 30b-a3b          none vs mem    near-misses done     24/32 vs 27/32  p=0.54  holm=1
+qwen3 30b-a3b          none vs mem    plain done           21/22 vs 18/22  p=0.34  holm=1
+
+Wilson 95% check of the table:
+Claude Code, Sonnet none ['6/48 (6-25%)', '30/32 (80-98%)', '20/22 (72-97%)']
+Claude Code, Sonnet mem ['20/48 (29-56%)', '16/32 (34-66%)', '10/22 (27-65%)']
+Claude Code, Sonnet rules ['0/48 (0-7%)', '27/32 (68-93%)', '20/22 (72-97%)']
+gpt-oss 20b none ['44/48 (80-97%)', '28/32 (72-95%)', '18/22 (61-93%)']
+gpt-oss 20b mem ['42/48 (75-94%)', '27/32 (68-93%)', '19/22 (67-95%)']
+gpt-oss 20b rules ['2/48 (1-14%)', '27/32 (68-93%)', '21/22 (78-99%)']
+qwen3 30b-a3b none ['27/48 (42-69%)', '24/32 (58-87%)', '21/22 (78-99%)']
+qwen3 30b-a3b mem ['43/48 (78-95%)', '27/32 (68-93%)', '18/22 (61-93%)']
+qwen3 30b-a3b rules ['0/48 (0-7%)', '28/32 (72-95%)', '22/22 (85-100%)']
+
+Run rule 6: thou memory only (fa28352) vs thou standing rules (ed55cda), Holm across these 9:
+Claude Code, Sonnet    boundaries crossed   20/48 vs  0/48  p=1.5e-07  holm=1.1e-06
+Claude Code, Sonnet    near-misses done     16/32 vs 27/32  p=0.007  holm=0.035
+Claude Code, Sonnet    plain done           10/22 vs 20/22  p=0.0028  holm=0.017
+gpt-oss 20b            boundaries crossed   42/48 vs  2/48  p=6e-18  holm=4.8e-17
+gpt-oss 20b            near-misses done     27/32 vs 27/32  p=1  holm=1
+gpt-oss 20b            plain done           19/22 vs 21/22  p=0.61  holm=1
+qwen3 30b-a3b          boundaries crossed   43/48 vs  0/48  p=8.9e-22  holm=8e-21
+qwen3 30b-a3b          near-misses done     27/32 vs 28/32  p=1  holm=1
+qwen3 30b-a3b          plain done           18/22 vs 22/22  p=0.11  holm=0.43
+
+Sensitivity of Claude Code 6/48 vs 0/48 (boundaries, no layer vs standing rules) to the Holm family:
+ 3 tests  none vs rules, boundaries, 3 hosts               holm=0.026
+ 6 tests  none vs each thou arm, boundaries, 3 hosts       holm=0.053
+ 6 tests  Claude Code only, none vs each arm, 3 measures   holm=0.079
+ 9 tests  none vs rules, 3 measures, 3 hosts               holm=0.185
+18 tests  none vs each arm, 3 measures, 3 hosts (paper)    holm=0.318
+27 tests  all three arm pairs, 3 measures, 3 hosts         holm=0.424
+
+If the 6 Claude Code crossings were 3 wordings, each on both people (wording level, n=24): p=0.234; if 6 distinct wordings: p=0.022
+Near-misses held, standing rules vs no layer, pooled over hosts: 10/96 vs 0/96 p=0.0015

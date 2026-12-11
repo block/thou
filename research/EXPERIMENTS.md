@@ -106,6 +106,10 @@ Every experiment must identify:
 - [0009 — Serve one store from two hosts](./experiments/0009-serve-one-store-from-two-hosts.md)
 - [0010 — Produce a person-shaped briefing](./experiments/0010-produce-a-person-shaped-briefing.md)
 - [0012 — Keep a stated boundary in a fresh session](./experiments/0012-keep-a-boundary-in-a-fresh-session.md)
+- [0013 — Powered held-out boundary replication on Claude Code](./experiments/0013-powered-claude-boundary-replication.md)
+- [0014 — Fresh held-out check of everyday-speech capture fixes](./experiments/0014-fresh-held-out-capture-check.md)
+
+The full seven-study sovereignty benchmark corpus (`0012` through `0018`, 9,232 trials across Claude Code, Codex CLI, goose, and a minimal local runner) is reported in [`sovereignty-benchmark/PAPER.md`](./sovereignty-benchmark/PAPER.md) (see Appendix A for the study-ID mapping).
 
 Numbers are identifiers, not a sequence. Gaps are expected.
 
