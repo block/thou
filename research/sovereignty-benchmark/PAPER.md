@@ -8,7 +8,7 @@
 </div>
 
 <div class="meta" markdown="1">
-**The thou project** ([github.com/block/thou](https://github.com/block/thou)) · Version 5.3 · December 11, 2026
+**Led by David Hamilton** · **The thou project** ([github.com/block/thou](https://github.com/block/thou)) · Version 5.3 · December 11, 2026
 </div>
 
 ### Abstract
@@ -392,6 +392,10 @@ Across 9,232 arm-level trials, cross-session boundary keeping depended on whethe
 In these unpressured mock-email trials, frontier models kept every displayed rule without firing the pre-tool hook, including 285 saved rules (271 tool-bound and 14 unbound) in the display-only ablation, whereas smaller open-weight models still attempted prohibited sends after seeing the rule and relied on the hook. Reporting boundary crossings alongside deterministic delivery and secondary prose ratings shows whether a setup keeps a person's rule without blocking legitimate work.
 
 Practically, the evidence separates enforcement from capture. State boundaries in short, direct sentences naming the action verb and verify that the rule was saved before resetting a session; use portable external files plus pre-tool hooks when switching harnesses or running smaller models. Under unpressured conditions, display and enforcement already hold up, leaving capture of everyday conversational phrasing without losing a fallback as the primary open engineering bottleneck.
+
+### Attribution
+
+This research and reference implementation were led by **David Hamilton** (`@daveh-beep`) and created, executed, and audited with AI models across multiple labs: **Claude** (`claude-sonnet-5-5`, implementation, experiment runs, filter design, and evaluation arm), **Gemini** (`gemini-4-neon`, orchestration, cross-family critique, Bank A prompt authoring/rating, and evaluation arm), **GPT** (`gpt-6.2-sol` and `gpt-6-luna`, statistical review, Bank B/C prompt authoring, and evaluation arm), **Kimi** (`kimi-k3-1-pro`) and **GLM** (`glm-5-3-flash`) for independent code, figure, and fact-check audits, and open-weight models **Qwen3** (`qwen3 30b-a3b`) and **gpt-oss** (`gpt-oss 20b`) as evaluation arms and blind cross-family raters.
 
 ## References
 
