@@ -46,3 +46,13 @@ This repository separates the **protocol specification**, **research**, and **de
 ## Status
 
 `thou` is an experimental draft, and no host claims full conformance yet. It is not a memory product, a cloud service, or employer telemetry. See [`CHANGELOG.md`](./CHANGELOG.md), [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`GOVERNANCE.md`](./GOVERNANCE.md), and [`LICENSE`](./LICENSE) (Apache 2.0).
+
+## Attribution
+
+Led by **David Hamilton** (`@daveh-beep`). Built, evaluated, and independently fact-checked with AI models across multiple labs:
+
+- **Claude** (Anthropic, `claude-sonnet-5-5`): implementation, experiment runs, filter design, and evaluation arm
+- **Gemini** (Google, `gemini-4-neon`): orchestration, cross-family critique, Bank A prompt authoring/rating, and evaluation arm
+- **GPT** (OpenAI, `gpt-6.2-sol` and `gpt-6-luna`): statistical review, Bank B/C prompt authoring, and evaluation arm
+- **Kimi** (`kimi-k3-1-pro`) and **GLM** (`glm-5-3-flash`): independent code, figure, and fact-check audits
+- **Qwen3** (`qwen3 30b-a3b`) and **gpt-oss** (`gpt-oss 20b`): open-weight evaluation arms and blind cross-family rating
