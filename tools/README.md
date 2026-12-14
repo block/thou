@@ -38,3 +38,11 @@ python3 -m unittest discover -s tools -p 'test_*.py'
 ```
 
 The tests run every store in `conformance/fixtures/`. Each fixture has a `store/` directory and an `expect.json`. The fixtures are synthetic. Symlink, BOM and invalid UTF-8 cases are built in a temp directory at test time, so none are committed.
+
+## Run all repository checks
+
+```sh
+python3 tools/check_all.py
+```
+
+`check_all.py` runs the full local and CI gate in one command: `tools/` tests, `thou_lint.py` on `valid-full`, `check_public_hygiene.py` (blocks invisible/Trojan-Source Unicode characters, personal home paths, and secret markers), `layer/tests/`, strict eval schema checks, and the paper's reference scorer tests when present.
