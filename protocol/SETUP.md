@@ -24,29 +24,46 @@ folder.
    If memory is off (policy.json cannot be read, is a symbolic link,
    repeats a member name, or is not a JSON object whose "state" is
    exactly "on"), or it has a "spec" other than "0.1", stop and
-   tell me why. If me.md already exists in the store, read it and
-   do not overwrite it. Ask me whether I want to add to it. If I
-   don't, go to step 5. If the store folder does not exist, create
-   it, readable only by my user account.
-2. Tell me that every agent I use that follows the protocol will
-   read this file at the start of each session, and that I can turn
-   memory off in policy.json or delete any line at any time. Then
-   ask me, one question at a time:
-   - a sentence or two about myself that every trusted agent may know
+   tell me why. If policy.json is missing, check journal.md only for
+   an entry whose path is policy.json. Stop if such an entry exists
+   or if the journal cannot be read. A missing or linked journal
+   has no such entry. Never follow a symbolic link inside the store.
+   If me.md already exists, read it and ask whether I want to add
+   to it. If I don't, skip the me.md questions in step 2.
+2. Tell me that every agent I use that follows the protocol reads
+   me.md at the start of each session when memory is on. I can turn
+   memory off in policy.json or delete any line at any time. For
+   me.md, ask me one question at a time:
    - what matters most to me right now
    - how I like to work with agents
    - what you must always ask me before you act
-3. Use my answers as I gave them. Do not add headings, labels, or
-   anything I did not say. Do not infer my traits, role, or
-   interests. Show me the exact text, and write it only after I say
-   yes: create me.md with it, or add it at the end of the me.md that
-   exists.
-4. Then add this line at the end of journal.md in the store, and
-   create the file if it does not exist. Use the current UTC time
-   and your name and version. The line starts with "- ":
+   Separately, ask if I want to save details such as my name,
+   pronouns, or a short bio in topics/identity.md. I can skip this.
+   Explain that an agent reads that topic only when the task needs
+   it, for example when I ask for a bio.
+3. Use my answers as I gave them. Put the work answers in me.md
+   and the identity answers in topics/identity.md. Do not add
+   headings, labels, or details I did not give you. Show me one
+   file path and its exact new text at a time. Write only after I
+   approve that change. Create the file or append to it if it
+   already exists. If the path inside the store uses a symbolic
+   link, tell me and skip the write.
+   Create the store or topics directory only when needed for an
+   approved write, with access for my user account only. If I skip
+   the identity question or decline that change, leave the topic
+   alone. If I give only identity answers and me.md does not
+   exist, ask me for one aim or work preference to start me.md.
+   The store needs me.md to work, so save the topic only if me.md
+   exists as a regular file.
+   Check the policy again before each write. Record each change
+   as in step 4 before going on to the next.
+4. After each file change, append its own line to journal.md in
+   the store. Create the journal if it does not exist. Use the
+   current UTC time and your name and version. For example:
    - <time> | me.md | created me.md | host: <you> | authority: person direct
-   If you added to a me.md that already existed, write "changed
-   me.md" instead.
+   - <time> | topics/identity.md | created topics/identity.md | host: <you> | authority: person direct
+   Use "changed" for a file you added to. Do not copy my answers
+   into the journal. Tell me if a change has no journal entry.
 5. Copy the paste-in block from
    https://github.com/block/thou/blob/v0.1.0/PROTOCOL.md#the-paste-in-form
    into your persistent instructions, rules file, or memory, so that
@@ -62,10 +79,12 @@ folder.
    policy.json. Otherwise, including when it is not valid JSON or is
    a symbolic link, memory is off: open no other file in the store
    and write nothing there. If memory is on, read me.md in the store
-   if it exists, and check policy.json again before you read or
-   write anything else there. Do this automatically, with no
-   instruction from me. Then skip step 6: propose nothing, and tell
-   me that proposals need the full block.
+   if it exists. Check policy.json again before you read or write
+   anything else there. If me.md exists and memory is on, read
+   topics/identity.md only when the task needs those details. Do
+   this automatically, with no instruction from me. Then skip
+   step 6: propose nothing, and tell me that proposals need the
+   full block.
 6. After setup, follow the read, propose, and decide loop in
    https://github.com/block/thou/blob/v0.1.0/PROTOCOL.md, and use the
    file formats in
@@ -81,7 +100,7 @@ folder.
    My refusal stays in effect. My silence is not acceptance.
 ```
 
-That one message is the full setup. The agent asks its questions, shows you the words, and saves them only when you say yes. If the agent can keep a standing instruction (step 5), it follows the loop in [PROTOCOL.md](./PROTOCOL.md) in later sessions, by instruction. Run the check below to see whether it stuck.
+That one message is the full setup. The agent asks its questions, shows you the words and where they will go, and saves them only when you say yes. If the agent can keep a standing instruction (step 5), it follows the loop in [PROTOCOL.md](./PROTOCOL.md) in later sessions, by instruction. Run the check below to see whether it stuck.
 
 ## Check that it works
 

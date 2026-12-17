@@ -41,7 +41,7 @@ Each requirement has an identifier, for example **S2.1**, and the lowest [confor
 
 ## 3. `me.md`
 
-`me.md` is the person's file, in their words. The protocol supplies no template and requires no headings. Every host reads it at every session start, so everything in it is visible to every host the person uses. Setup tells the person this.
+`me.md` is the person's file, in their words. The protocol supplies no template and requires no headings. Every host reads it at every session start, so everything in it is visible to every host the person uses. Setup tells the person this. The person can keep details needed only for certain tasks in a topic file such as `topics/identity.md` ([HOST.md H2.1](./HOST.md#2-recall)).
 
 ## 4. `watches.md`
 
