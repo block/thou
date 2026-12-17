@@ -1,4 +1,4 @@
-"""The host: every operation a thou v0.1 host does, at the Steward level (HOST.md, STORE.md).
+"""The host: every operation a thou v0.2 host does, at the Steward level (HOST.md, STORE.md).
 
 Each public method returns a dict for a successful answer, or raises HostError.
 The driver, the MCP server and the Claude Code hooks all call these methods,
@@ -17,7 +17,7 @@ from .formats import Proposal, as_shown, normalize
 from .storefs import Changing, Locked, Missing, StoreFS, location
 
 NAME = "thou-layer"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 LEVEL = "steward"
 
 _RECALL_PURPOSES = ("task", "briefing", "watches")
@@ -88,8 +88,8 @@ class Host:
         if kind == "missing" and self._switch_gone():
             return self._off("policy.json is missing, but journal.md shows the switch was set before, so the "
                              "person's last choice is unknown. Only the person can turn memory on again: in an agent "
-                             "that asks them first, or by writing {\"spec\": \"0.1\", \"state\": \"on\"} to %s "
-                             "(S5.1)" % os.path.join(self.root, "policy.json"))
+                             "that asks them first, or by writing {\"spec\": \"%s\", \"state\": \"on\"} to %s "
+                             "(S5.1)" % (formats.SPEC, os.path.join(self.root, "policy.json")))
         if kind == "link":
             return self._off("policy.json is a symbolic link")
         if kind == "other":
@@ -110,10 +110,11 @@ class Host:
                                "A link to the whole store folder works instead.")
             return {"memory": "absent", "notices": notices, "obj": obj}
         writable = formats.spec_supported(obj)
+        upgradeable = formats.spec_upgradeable(obj)
         notices = []
         if not writable:
             notices.append(self._spec_message(obj))
-        return {"memory": "on", "writable": writable, "notices": notices, "obj": obj}
+        return {"memory": "on", "writable": writable, "upgradeable": upgradeable, "notices": notices, "obj": obj}
 
     def _switch_gone(self):
         """S5.1: whether journal.md records a change to policy.json. A journal that can't be read can't show that
@@ -130,9 +131,17 @@ class Host:
         return {"memory": "off", "notices": ["Memory is off: %s." % reason], "obj": None}
 
     def _spec_message(self, obj):
-        return ("policy.json says this store follows spec %s. This host supports only %s, so it will not "
-                "write to the store, except to turn memory off (S5.4)."
-                % (formats.quoted(obj.get("spec")), formats.SPEC))
+        spec = formats.policy_spec(obj)
+        if formats.spec_upgradeable(obj):
+            if "spec" not in obj:
+                return ('policy.json has no "spec", which means 0.1. This host supports only %s, so it will not '
+                        'write to the store, except to turn memory off or to upgrade it to %s with the person\'s '
+                        'approval (S5.4).' % (formats.SPEC, formats.SPEC))
+            return ("policy.json says this store follows spec %s. This host supports only %s, so it will not "
+                    "write to the store, except to turn memory off or to upgrade it to %s with the person's "
+                    "approval (S5.4)." % (spec, formats.SPEC, formats.SPEC))
+        return ("policy.json names a spec version this host does not support (this host supports only %s), so it "
+                "will not write to the store, except to turn memory off (S5.4)." % formats.SPEC)
 
     def _answer(self, s, **fields):
         out = {"memory": s["memory"]}
@@ -795,34 +804,37 @@ class Host:
             raise HostError("bad_request", 'state is "on" or "off".')
         if self.fs.kind("me.md") != "file":
             raise HostError("absent", "There is no store at %s. I don't create one unless you ask (S1.3)." % self.root)
-        kind = self.fs.kind("policy.json")
-        if state == "on" and kind == "file":
-            try:
-                _, _, obj = formats.parse_policy(self.fs.read("policy.json"))
-            except Missing:
-                obj = None
-            if obj is not None and not formats.spec_supported(obj):
-                raise HostError("unsupported_spec", self._spec_message(obj))
-        gone = kind == "missing" and self._switch_gone()
         who = self.who(agent)
         notices = []
+        was_link = [False]
         token = self._lock(agent)
         try:
+            if self.fs.kind("me.md") != "file":
+                raise HostError("absent", "There is no store at %s. I don't create one unless you ask (S1.3)."
+                                % self.root)
+            kind = self.fs.kind("policy.json")
             if kind not in ("missing", "file", "link"):
                 raise HostError("bad_path", "policy.json is not a regular file, so I can't change it.")
+            was_link[0] = kind == "link"
+            gone = kind == "missing" and self._switch_gone()
 
             def flip(data):
+                if self.fs.kind("me.md") != "file":
+                    raise HostError("absent", "There is no store at %s. I don't create one unless you ask (S1.3)."
+                                    % self.root)
                 if data is None:
                     if state == "on" and kind == "missing" and not gone:
                         return None  # a missing policy.json already means on, unless the switch was set (S5.1)
                     return formats.policy_bytes({"state": state, "spec": formats.SPEC})
                 _, _, obj = formats.parse_policy(data)
                 if obj is None:
-                    return formats.policy_bytes({"state": state, "spec": formats.SPEC})
+                    return formats.policy_bytes({"state": state, "spec": formats.SPEC}, data)
+                if state == "on" and not formats.spec_supported(obj):
+                    raise HostError("unsupported_spec", self._spec_message(obj))
                 if obj.get("state") == state:
                     return None
                 obj["state"] = state
-                return formats.policy_bytes(obj)
+                return formats.policy_bytes(obj, data)
             try:
                 _, after = self.fs.replace("policy.json", flip, over_link=kind == "link")
             except RecursionError:
@@ -830,7 +842,7 @@ class Host:
         finally:
             self.fs.unlock(token)
         journal = []
-        if after is not None or kind == "link":
+        if after is not None or was_link[0]:
             change = "turned memory %s" % state
             journal = self._journal([formats.journal_entry("policy.json", change, who, "person direct")], notices)
         else:
@@ -841,5 +853,81 @@ class Host:
         s = self.state()
         out = self._answer(s, journal=journal)
         # The answer's own notices come after the state's.
+        out["notices"] = out.get("notices", []) + notices
+        return out
+
+    def upgrade(self, agent=None, require_state=None):
+        """S5.4: upgrade an earlier store format (e.g. 0.1) to SPEC with the person's approval.
+
+        Preserves state (even when off) and every other member in policy.json, and journals the change as
+        person direct. When require_state is "on" or "off", revalidates that state under the lock.
+        """
+        if self.fs.kind("me.md") != "file":
+            raise HostError("absent", "There is no store at %s. I don't create one unless you ask (S1.3)." % self.root)
+        who = self.who(agent)
+        notices = []
+        prior = [None]
+        token = self._lock(agent)
+        try:
+            if self.fs.kind("me.md") != "file":
+                raise HostError("absent", "There is no store at %s. I don't create one unless you ask (S1.3)."
+                                % self.root)
+            kind = self.fs.kind("policy.json")
+            if kind == "missing":
+                if self._switch_gone():
+                    s = self.state()
+                    raise HostError("memory_off", s["notices"][0] + " I wrote nothing.")
+                if require_state == "off":
+                    raise HostError("bad_request",
+                                    'Memory is on: use upgrade instead of policy with state "off" and upgrade true.')
+                after = None
+                notices.append("This store has no policy.json and already works with spec %s." % formats.SPEC)
+            elif kind != "file":
+                raise HostError("bad_path", "policy.json is not a regular file, so I can't upgrade it.")
+            else:
+                def bump(data):
+                    if self.fs.kind("me.md") != "file":
+                        raise HostError("absent", "There is no store at %s. I don't create one unless you ask (S1.3)."
+                                        % self.root)
+                    if data is None:
+                        if self._switch_gone():
+                            s = self.state()
+                            raise HostError("memory_off", s["notices"][0] + " I wrote nothing.")
+                        if require_state == "off":
+                            raise HostError("bad_request",
+                                            'Memory is on: use upgrade instead of policy with state "off" and '
+                                            'upgrade true.')
+                        notices.append("This store has no policy.json and already works with spec %s." % formats.SPEC)
+                        return None
+                    state_val, reason, obj = formats.parse_policy(data)
+                    if obj is None:
+                        raise HostError("memory_off", "%s. I wrote nothing." % reason)
+                    if require_state == "on" and state_val != "on":
+                        raise HostError("memory_off", "Memory is off: %s. I wrote nothing." % reason)
+                    if require_state == "off" and state_val != "off":
+                        raise HostError("bad_request",
+                                        'Memory is on: use upgrade instead of policy with state "off" and '
+                                        'upgrade true.')
+                    if formats.spec_supported(obj):
+                        notices.append("This store already follows spec %s." % formats.SPEC)
+                        return None
+                    if not formats.spec_upgradeable(obj):
+                        raise HostError("unsupported_spec", self._spec_message(obj))
+                    prior[0] = formats.policy_spec(obj)
+                    obj["spec"] = formats.SPEC
+                    return formats.policy_bytes(obj, data)
+                try:
+                    _, after = self.fs.replace("policy.json", bump)
+                except RecursionError:
+                    raise HostError("io_error", "policy.json is nested too deeply for me to rewrite, so I changed "
+                                                "nothing.")
+        finally:
+            self.fs.unlock(token)
+        journal = []
+        if after is not None:
+            change = "upgraded store spec from %s to %s" % (prior[0], formats.SPEC)
+            journal = self._journal([formats.journal_entry("policy.json", change, who, "person direct")], notices)
+        s = self.state()
+        out = self._answer(s, upgraded=(after is not None), spec=formats.SPEC, journal=journal)
         out["notices"] = out.get("notices", []) + notices
         return out

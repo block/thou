@@ -161,16 +161,23 @@ TOOLS = [
               "they reply, call allow again with their reply as quote.",
      {"what": {"type": "string", "description": "The rule's what, such as: email"}, "quote": _QUOTE},
      ["what", "quote"], False),
-    ("policy", "Turn memory back on, when the person asks. Only the person can: they approve this call.",
-     {"state": {"type": "string", "enum": ["on", "off"]}}, ["state"], False),
+    ("policy", "Turn memory back on, when the person asks. For an off spec 0.1 store, pass state 'off' with "
+               "upgrade true first to upgrade it to spec 0.2 while keeping memory off, then turn it on in a "
+               "separate approval. Only the person can: they approve this call.",
+     {"state": {"type": "string", "enum": ["on", "off"]},
+      "upgrade": {"type": "boolean", "description": "Upgrade a spec 0.1 store to 0.2 while keeping memory off"}},
+     ["state"], False),
     ("start", "Set up the person's me.md: create and write the file that starts their thou store, when they ask "
               "and have none. Use only the words they gave you for it, with nothing added: no headings, no template, "
               "nothing inferred. Show them the exact text and wait for their yes before you call this.",
      {"text": {"type": "string", "description": "The person's own words for their me.md"}}, ["text"], False),
+    ("upgrade", "Upgrade this store's policy.json from spec 0.1 to 0.2, when the person asks. Keeps memory state and "
+                "all other fields, and writes a journal entry. Only the person can: they approve this call.",
+     {}, [], False),
 ]
 OFF_TOOLS = ("where", "policy")  # standing rules still hold while off (STORE.md S11.7); changing one needs memory on
 ABSENT_TOOLS = ("where", "policy", "start")
-CONSENT_TOOLS = ("start", "decide", "edit", "policy")  # each acts with the person's authority, given in the client
+CONSENT_TOOLS = ("start", "decide", "edit", "policy", "upgrade")  # each acts with the person's authority, given in the client
 NOT_WHILE_ON = ("start", "policy")  # while memory is on, off is the switch, and the store exists
 QUOTED_TOOLS = ("remember", "forget")  # each acts with the person's own words, checked here (said.py)
 TOOL_NAMES = {t[0] for t in TOOLS}
@@ -187,14 +194,18 @@ def unasked(name, args):
     """A call that would act on the person's say, from a client that doesn't ask them. Turning memory off is
     always allowed, by off or by policy: it only takes context away, and S5.6 says a host does it at the
     person's request. Where the server has the person's latest message, _off checks it either way."""
-    return name in CONSENT_TOOLS and not (name == "policy" and args.get("state") == "off")
+    return name in CONSENT_TOOLS and not (
+        name == "policy" and args.get("state") == "off"
+        and (args.get("upgrade") is None or args.get("upgrade") is False)
+    )
 
 
-def offered(memory, asks=False):
-    """The tools for a memory state: all of them while on, with off for the switch (H5.5); while it is off, or
-    there is no store, the switch and start. Where the client doesn't ask the person first, no consent tool."""
+def offered(memory, asks=False, upgradeable=False):
+    """The tools for a memory state: all of them while on, with off for the switch (H5.5) and upgrade only when
+    policy.json is an earlier store format this host can upgrade; while it is off, or there is no store, the switch
+    and start. Where the client doesn't ask the person first, no consent tool."""
     if memory == "on":
-        names = [t[0] for t in TOOLS if t[0] not in NOT_WHILE_ON]
+        names = [t[0] for t in TOOLS if t[0] not in NOT_WHILE_ON and (t[0] != "upgrade" or upgradeable)]
     else:
         names = list(ABSENT_TOOLS if memory == "absent" else OFF_TOOLS)
     if not asks:
@@ -210,9 +221,9 @@ def instructions(memory, asks, store):
     return None  # off: no instructions at all, as if there were no store (H1.5)
 
 
-def tool_list(memory, asks=False):
+def tool_list(memory, asks=False, upgradeable=False):
     out = []
-    names = offered(memory, asks)
+    names = offered(memory, asks, upgradeable)
     for name, description, props, required, read_only in TOOLS:
         if name not in names:
             continue
@@ -342,8 +353,18 @@ def _off(host, heard):
     return host.policy("off")
 
 
-def _policy(host, state, asks, heard):
-    """An older client's policy call. Without an approval prompt, turning memory off gets off's check."""
+def _policy(host, args, asks, heard):
+    """An older client's policy call, or an off-store 0.1->0.2 recovery upgrade. Without an approval prompt,
+    turning memory off gets off's check; an upgrade never bypasses consent."""
+    state = args.get("state")
+    upgrade = args.get("upgrade", False)
+    if type(upgrade) is not bool:
+        raise HostError("bad_request", "upgrade must be a boolean.")
+    if upgrade:
+        if state != "off":
+            raise HostError("bad_request", 'Upgrading through policy keeps memory off: pass state "off" and '
+                                           'upgrade true, then approve turning memory on separately.')
+        return host.upgrade(require_state="off")
     if state == "off" and not asks:
         return _off(host, heard)
     return host.policy(state)
@@ -625,8 +646,9 @@ def call(host, name, args, asks=False, heard=None):
         "off": lambda: _off(host, heard),
         "stop": lambda: _stop(host, args, heard),
         "allow": lambda: _allow(host, args, heard),
-        "policy": lambda: _policy(host, args.get("state"), asks, heard),
+        "policy": lambda: _policy(host, args, asks, heard),
         "start": lambda: host.start(args.get("text")),
+        "upgrade": lambda: host.upgrade(require_state="on"),
     }
     if not asks and unasked(name, args):
         return {"ok": False, "error": "not_asked", "message": UNASKED % host.root}, True
@@ -667,6 +689,10 @@ class Server:
         self.heard = Said()
         self.listed = None  # memory state when the tools were last listed
 
+    def _list_key(self):
+        state = self.host.state()
+        return (state["memory"], bool(state.get("upgradeable")))
+
     def send(self, message):
         # ASCII on the wire: any text, even a file name that isn't UTF-8, goes out as JSON escapes, whatever
         # the encoding of stdout.
@@ -695,8 +721,8 @@ class Server:
         if method == "ping":
             return {}
         if method == "tools/list":
-            self.listed = self.host.state()["memory"]
-            return {"tools": tool_list(self.listed, self.asks)}
+            self.listed = self._list_key()
+            return {"tools": tool_list(self.listed[0], self.asks, self.listed[1])}
         if method == "tools/call":
             if "id" not in message:
                 return None  # a call with no id can't be answered, so it is not run
@@ -749,10 +775,10 @@ class Server:
                 continue
             if "id" in message and message.get("method") is not None and result is not None:
                 self.send({"jsonrpc": "2.0", "id": message["id"], "result": result})
-            # When memory turns on or off, or a store starts, the tool list changes (H1.5).
+            # When memory turns on or off, a store starts, or an upgrade finishes, the tool list changes (H1.5).
             if self.listed is not None and message.get("method") == "tools/call":
-                now = self.host.state()["memory"]
-                if offered(now, self.asks) != offered(self.listed, self.asks):
+                now = self._list_key()
+                if offered(now[0], self.asks, now[1]) != offered(self.listed[0], self.asks, self.listed[1]):
                     self.listed = now
                     self.send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
 

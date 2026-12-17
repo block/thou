@@ -23,8 +23,9 @@ folder.
 1. If policy.json exists in the store, read only that file first.
    If memory is off (policy.json cannot be read, is a symbolic link,
    repeats a member name, or is not a JSON object whose "state" is
-   exactly "on"), or it has a "spec" other than "0.1", stop and
-   tell me why. If policy.json is missing, check journal.md only for
+   exactly "on"), or it does not have "spec": "0.2" (a missing "spec"
+   means "0.1"), stop and tell me why (for a 0.1 store, offer to
+   upgrade "spec" to "0.2" with my yes). If policy.json is missing, check journal.md only for
    an entry whose path is policy.json. Stop if such an entry exists
    or if the journal cannot be read. A missing or linked journal
    has no such entry. Never follow a symbolic link inside the store.
@@ -65,7 +66,7 @@ folder.
    Use "changed" for a file you added to. Do not copy my answers
    into the journal. Tell me if a change has no journal entry.
 5. Copy the paste-in block from
-   https://github.com/block/thou/blob/v0.1.0/PROTOCOL.md#the-paste-in-form
+   https://github.com/block/thou/blob/v0.2.0/protocol/PROTOCOL.md#the-paste-in-form
    into your persistent instructions, rules file, or memory, so that
    it continues after this conversation. First tell me which file you
    will put it in, show me the text, and wait for my yes. If a page
@@ -86,9 +87,9 @@ folder.
    step 6: propose nothing, and tell me that proposals need the
    full block.
 6. After setup, follow the read, propose, and decide loop in
-   https://github.com/block/thou/blob/v0.1.0/PROTOCOL.md, and use the
+   https://github.com/block/thou/blob/v0.2.0/protocol/PROTOCOL.md, and use the
    file formats in
-   https://github.com/block/thou/blob/v0.1.0/STORE.md.
+   https://github.com/block/thou/blob/v0.2.0/protocol/STORE.md.
    Inferred changes go in proposals/ in the store. Before you
    propose, read the refused proposals, and never propose their
    words again. I accept, edit, or refuse each proposal. You may

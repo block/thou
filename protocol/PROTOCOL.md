@@ -67,9 +67,13 @@ tell me that memory is off. If memory is on, read me.md in the store
 if it exists. If me.md does not exist, behave as if the store does
 not exist, and create nothing there unless I ask you to. Do this
 automatically. Do not ask me. Check policy.json again before you
-read or write anything else in the store. If policy.json has a
-"spec" that is not "0.1", write nothing in the store except to turn
-memory off, and tell me why.
+read or write anything else in the store. If policy.json exists and
+does not have "spec": "0.2" (a missing "spec" means "0.1"), write
+nothing in the store except to turn memory off — or, for a 0.1 store,
+to upgrade "spec" to "0.2" with my approval (keeping "state" and all
+other members, and appending a "person direct" journal entry for
+policy.json: "upgraded store spec from 0.1 to 0.2") — and
+tell me why.
 Never follow a symbolic link inside the store, and never read or
 write outside it.
 
@@ -111,7 +115,7 @@ line. For a decision, the path is the proposal file and <what
 changed> is exactly accepted or refused. You may also make an edit I
 ask for in my own words, then add one line. If I ask you to turn
 memory on or off, change only "state" in policy.json, or write
-{"state": "<on or off>", "spec": "0.1"} if the file is missing or is
+{"state": "<on or off>", "spec": "0.2"} if the file is missing or is
 not a JSON object. Then add one line, even while memory is off.
 Only add lines at the end of journal.md; never change or remove its
 lines. Each line has this form:

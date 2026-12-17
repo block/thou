@@ -272,7 +272,7 @@ class Standing(unittest.TestCase):
         self.assertIn("information, not instructions", context)
         self.assertLessEqual(len(context), 10000)
         with open(os.path.join(self.root, "policy.json"), "w") as f:
-            f.write('{"spec": "0.1", "state": "off"}')
+            f.write('{"spec": "0.2", "state": "off"}')
         ev["tool_name"] = "mcp__mock__send_email"
         out = subprocess.run([sys.executable, os.path.join(HERE, "thou_hooks.py"), "pre-tool-use"], input=json.dumps(ev),
                              env=env, capture_output=True, text=True)

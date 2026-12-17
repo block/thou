@@ -1,6 +1,6 @@
 # Changelog
 
-Each release is a tag of the form `vX.Y.Z`. A host that claims conformance names the release and the level, for example "conforms to thou v0.1.0 at the Steward level". Every 0.x release is an experimental draft. Before version 1.0, versions follow three rules:
+Each release is a tag of the form `vX.Y.Z`. A host that claims conformance names the release and the level, for example "conforms to thou v0.2.0 at the Steward level". Every 0.x release is an experimental draft. Before version 1.0, versions follow three rules:
 
 - **A patch release** (0.1.1) changes wording only. Anything that conforms to 0.1.0 also conforms to 0.1.1.
 - **A minor release** (0.2.0) is any change to what conforms: a requirement, a file format, a level, or a test. A minor release can change the normative drafts, and each minor version is its own store format ([STORE.md S5.4](./protocol/STORE.md#5-policyjson)).
@@ -18,6 +18,7 @@ To publish a release:
 
 ### For the person
 
+- Store format version is now `"0.2"` ([STORE.md S5.4](./protocol/STORE.md#5-policyjson)). A store with no `policy.json` keeps working with no change. A store whose `policy.json` says `"spec": "0.1"` or omits `"spec"` (which still means `0.1`) stays readable and can still be turned off; v0.2 hosts will not make other writes until you approve upgrading it to `"0.2"`, either by approving the layer's `upgrade` tool or by setting `"spec": "0.2"` in `policy.json`. See [Upgrading a store from 0.1.0](#upgrading-a-store-from-010).
 - [Setup](./protocol/SETUP.md) offers to save your name, pronouns, or bio in `topics/identity.md`. Hosts read that topic when a task needs those details.
 
 - The [thou layer for Claude Code](./layer/README.md). Install it once, and every Claude Code session starts from your `me.md`. What Claude notices about you waits for your yes, Claude Code asks you to approve starting your store, accepting or refusing a proposal, changing your words, and turning memory back on, with the words in front of you, and `policy.json` turns it off. It can also start your `me.md`, with only your words. It refuses words you couldn't see in full, and its README shows how to make its fence a wall with Claude Code's sandbox.
@@ -65,6 +66,16 @@ To publish a release:
 - [Black-box tests](./protocol/HOST.md#black-box-conformance) check more of what the requirements already ask: test 2 a CRLF `me.md`, test 5 the host's own files, test 6 hidden files, `.git/` and unknown names, test 7 a `forgotten.json` salt, test 9 two hosts that propose in the same second, test 13 the order of an acceptance's entries and a journal with no canary in it, test 15 a lock another host left, test 18 an injection in a briefing source, test 19 two rules on one thing, and test 20 a journal without the person's words. [TRACEABILITY.md](./protocol/conformance/TRACEABILITY.md) cites them.
 - `thou_lint.py` warns on a journal entry whose change holds words that are still in the store, a content entry before its decision, a decision entry for a proposal with no `decided-at`, and an `id` or `method` in `forgotten.json` that isn't a short name. An entry in `topics/` or `projects/` it can't look up is an error, not a crash. Its tests now fail when any one of its checks is taken out.
 - `layer/`: a standing rule now covers a tool from any server except thou's own. Before, it skipped every server whose name ends in `_thou`. A change that waits for the store lock checks again, once it holds the lock, that memory is still on, so an off made while it waited stops it. This covers accepting, refusing or revising a proposal, a direct edit, a forget, and setting or lifting a standing rule. A file that fails partway through being created is removed. A `THOU_LOCK_WAIT`, the seconds the layer waits for the store lock, that isn't a number of at least 0 falls back to 3. When the journal can't be written, `stop` and `allow` now tell the person, as other changes do ([STORE.md S8.7](./protocol/STORE.md#8-writing-safely)).
+- [STORE.md S5.4](./protocol/STORE.md#5-policyjson), [HOST.md H0.3 / Test 11](./protocol/HOST.md), [PROTOCOL.md](./protocol/PROTOCOL.md), [SETUP.md](./protocol/SETUP.md), `tools/thou_lint.py` and `layer/`: store format `spec` bumps to `"0.2"` while keeping "a missing `spec` in `policy.json` means `0.1`" unchanged so v0.1 and v0.2 hosts never disagree on the same file. A v0.2 host reads `"0.1"` stores, blocks normal writes, still turns memory off, and may upgrade an earlier format to `"0.2"` with the person's approval, preserving `state` and all other members and journaling the change as `person direct`. `layer/` ships plugin version `0.2.0` with a consent-gated MCP `upgrade` tool offered only for upgradeable stores (`notifications/tools/list_changed` on completion). `protocol/SETUP.md` links point to `blob/v0.2.0/protocol/*`.
+
+### Upgrading a store from 0.1.0
+
+Every 0.2 addition (`rules.md`, `forgotten.json`, `words-from`, and the S5.1 missing-switch rule) is additive for existing files. **Update every agent first** — including older layer installs and re-pasting the v0.2 block into any agent's rules file (`SETUP.md` step 5) — before approving the upgrade, because once `policy.json` says `"spec": "0.2"`, every v0.1 host stops writing to the store.
+
+- **No `policy.json`:** No change is needed. Both v0.1 and v0.2 hosts can write to a store with no `policy.json`, though a v0.2 host may write `forgotten.json` or `rules.md` that a v0.1 host ignores; update all agents before mixing versions.
+- **`policy.json` with `"spec": "0.1"` or no `"spec"` (memory on):** v0.2 hosts still read your store and honor turning memory off, and wait for your approval before making other writes. In the Claude Code layer (or any client with `THOU_CLIENT_ASKS=1`), approve the `upgrade` tool once to set `"spec": "0.2"` while preserving `"state"` and all other fields (recorded in `journal.md` as `person direct`). You can also set `"spec": "0.2"` in `policy.json` by hand.
+- **`policy.json` with `"spec": "0.1"` or no `"spec"` (memory off):** While memory is off, `upgrade` stays hidden (H1.5). Over MCP (with `THOU_CLIENT_ASKS=1`), approve `policy` with `state: "off"` and `upgrade: true` to upgrade `"spec"` to `"0.2"` while keeping memory off, then separately approve `policy` with `state: "on"` to turn memory back on.
+- **`me.md`, `watches.md`, `topics/`, `projects/`, `proposals/`, `journal.md`:** No change is needed.
 
 ## 0.1.0 — 2026-11-17
 

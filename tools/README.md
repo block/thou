@@ -1,11 +1,11 @@
 # thou-lint
 
-`thou_lint.py` checks that a thou store follows the v0.1 file format. It is one file, Python 3.9 or newer, standard library only.
+`thou_lint.py` checks that a thou store follows the v0.2 file format. It is one file, Python 3.9 or newer, standard library only.
 
 ## What it checks
 
 - The store is present when `me.md` exists. With no `me.md` it reports "absent" and stops. Absence is a normal state, not an error. A symlinked `me.md` also means absent, with a warning.
-- `policy.json`: whether memory is on or off, and why. A symlink, invalid JSON, or a member that appears twice means off. It warns when `spec` is not `"0.1"`, because v0.1 hosts must not write to that store. It notes when `spec` is missing.
+- `policy.json`: whether memory is on or off, and why. A symlink, invalid JSON, or a member that appears twice means off. It warns when `spec` is missing (which means `0.1`) or is not `"0.2"`, because v0.2 hosts must not write to that store except to turn memory off or upgrade an earlier format with the person's approval.
 - Layout: file names in `topics/`, `projects/` and `proposals/` (a `.md` file in `proposals/` with a bad name is an invalid proposal, not an ignored file); UTF-8 without a BOM; no symlinks inside the store. It never follows a symlink. It never reads `.git/` or unknown top-level entries. It notes a leftover `.me.lock`.
 - `watches.md`: counts the top-level list items outside fenced code blocks.
 - `rules.md`, when there is one: every line that starts with `- ` should be a rule line ([STORE.md S11.1](../protocol/STORE.md#11-rulesmd)). A line that doesn't parse is a warning, because hosts keep it and don't apply it, and the person may think it holds. So are a bad `since` time, words over 300 characters or with a `"` in them, a rule that doesn't say what it is about or says it in capitals, and two rules about the same thing. A proposal that targets `rules.md`, or a journal entry that changed it by an accepted proposal, is an error.

@@ -85,8 +85,8 @@ Levels: R = Reader, P = Proposer, S = Steward, B = Briefer.
 | S5.1 | Missing policy means on, unless `journal.md` has an entry for it | R | T3; lint (fixture `policy-gone-off`) |
 | S5.2 | On only if `state` is exactly `"on"`; every other case is off | R | T3; lint (fixtures `policy-invalid-off`, `policy-uppercase-off`, `policy-duplicate-off`; symlink test) |
 | S5.3 | Unknown members ignored, never turn memory off | R | T3; lint (fixture `policy-extra-key-on`) |
-| S5.4 | Unsupported `spec` (MAJOR.MINOR before 1.0): no writes, tell the person | P | T11; lint (fixtures `policy-future-spec`, `policy-minor-spec`) |
-| S5.5 | Write `spec` when creating `policy.json` (SHOULD) | S | lint notes a missing `spec` |
+| S5.4 | Unsupported `spec` (MAJOR.MINOR before 1.0): no writes except off or person-approved upgrade of an earlier format (exception to S2.6, S5.6); tell the person | P | T11; lint (fixtures `policy-future-spec`, `policy-minor-spec`, `policy-prior-spec`, `policy-missing-spec`) |
+| S5.5 | Write `spec` when creating `policy.json` (SHOULD) | S | lint warns on a missing `spec` |
 | S5.6 | Change the switch on request, even while off; keep other members | S | T12; review for kept members (planned: add an unknown member before T12) |
 | S6.1 | Proposal file name | P | lint |
 | S6.2 | Create exclusively; never overwrite | P | T9 (two hosts propose in the same second: names that repeat); review (exclusive create) |

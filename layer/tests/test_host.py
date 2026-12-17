@@ -32,7 +32,7 @@ basis: You asked twice.
 Prefer aisle seats.
 """
 
-OURS = PROPOSAL.replace("proposed-by: examplehost 1.0", "proposed-by: thou-layer 0.1.0 (test)")
+OURS = PROPOSAL.replace("proposed-by: examplehost 1.0", "proposed-by: thou-layer 0.2.0 (test)")
 ACCEPTED = PROPOSAL.replace("status: pending", "status: accepted").replace(
     "basis: You asked twice.", "basis: You asked twice.\ndecided-at: 2026-11-12T17:05:40Z")
 
@@ -153,7 +153,7 @@ class Policy(StoreTest):
             self.assertEqual(self.host.mount()["memory"], "off", state)
         self.assertEqual(self.host.policy("off")["memory"], "off")
         self.assertFalse(os.path.islink(self.path("policy.json")))
-        self.assertEqual(json.loads(self.read("policy.json")), {"state": "off", "spec": "0.1"})
+        self.assertEqual(json.loads(self.read("policy.json")), {"state": "off", "spec": "0.2"})
         with open(other) as handle:
             self.assertEqual(handle.read(), '{"state": "on"}')  # the link's target is never written
         os.symlink(other, self.path("p2.json"))
@@ -168,35 +168,127 @@ class Policy(StoreTest):
 
     def test_a_lone_surrogate_in_policy_doesnt_stop_off(self):
         """JSON can carry a lone surrogate as an escape, which UTF-8 can't hold, so a rewrite keeps it escaped."""
-        self.write("policy.json", '{"state": "on", "note": "\\ud800 caf\u00e9"}')
+        self.write("policy.json", '{"state": "on", "spec": "0.2", "note": "\\ud800 caf\u00e9"}')
         self.assertEqual(self.host.policy("off")["memory"], "off")
         data = self.read("policy.json")
-        self.assertEqual(json.loads(data), {"state": "off", "note": "\ud800 caf\u00e9"})
+        self.assertEqual(json.loads(data), {"state": "off", "spec": "0.2", "note": "\ud800 caf\u00e9"})
         self.assertIn(b'"\\ud800 caf\xc3\xa9"', data)  # the surrogate escaped, every other character as itself
         self.assertEqual(self.host.policy("on")["memory"], "on")
         self.lint()
 
     def test_unknown_member_keeps_on(self):
-        self.write("policy.json", '{"state": "on", "note": "x"}')
+        self.write("policy.json", '{"state": "on", "spec": "0.2", "note": "x"}')
         self.assertEqual(self.host.mount()["memory"], "on")
 
     def test_unsupported_spec_blocks_writes_but_not_off(self):
         self.write("proposals/20261112T170301Z-7f3a.md", PROPOSAL)
-        for spec in ("9.0", "0.2", "0.10"):
-            self.write("policy.json", '{"state": "on", "spec": "%s"}' % spec)
-            self.assertIs(self.host.mount()["writable"], False)
-            self.assertEqual(self.code(self.host.propose, "me.md", "x", "y"), "unsupported_spec")
-            self.assertEqual(self.code(self.host.decide, "20261112T170301Z-7f3a", "accept"), "unsupported_spec")
-            self.assertEqual(self.code(self.host.edit, "me.md", "append", text="x"), "unsupported_spec")
+        for policy in ('{"state": "on", "spec": "9.0"}', '{"state": "on", "spec": "0.3"}',
+                       '{"state": "on", "spec": "0.1"}', '{"state": "on"}', '{"state": "on", "spec": "0.10"}'):
+            self.write("policy.json", policy)
+            self.assertIs(self.host.mount()["writable"], False, policy)
+            self.assertEqual(self.code(self.host.propose, "me.md", "x", "y"), "unsupported_spec", policy)
+            self.assertEqual(self.code(self.host.decide, "20261112T170301Z-7f3a", "accept"), "unsupported_spec", policy)
+            self.assertEqual(self.code(self.host.edit, "me.md", "append", text="x"), "unsupported_spec", policy)
         self.assertEqual(self.host.policy("off")["memory"], "off")
         self.assertEqual(json.loads(self.read("policy.json")), {"state": "off", "spec": "0.10"})
         self.assertEqual(self.code(self.host.policy, "on"), "unsupported_spec")
 
+    def test_upgrade_from_01_preserves_state_and_members_and_journals(self):
+        """S5.4: person-approved upgrade from explicit 0.1 or missing spec to 0.2."""
+        self.write("policy.json", '{"state": "on", "spec": "0.1", "keep": [1, 2]}')
+        self.assertIs(self.host.state()["upgradeable"], True)
+        self.assertEqual(self.code(self.host.edit, "me.md", "append", text="New line."), "unsupported_spec")
+        ans = self.host.upgrade()
+        self.assertIs(ans["upgraded"], True)
+        self.assertEqual(ans["spec"], "0.2")
+        self.assertEqual(ans["memory"], "on")
+        self.assertIs(self.host.state()["writable"], True)
+        self.assertIs(self.host.state()["upgradeable"], False)
+        self.assertEqual(json.loads(self.read("policy.json")), {"state": "on", "spec": "0.2", "keep": [1, 2]})
+        self.assertIn("upgraded store spec from 0.1 to 0.2", ans["journal"][0])
+        self.assertIn("authority: person direct", ans["journal"][0])
+        self.assertEqual(self.host.edit("me.md", "append", text="After upgrade.")["memory"], "on")
+        report = self.lint()
+        self.assertEqual(report.warnings, [])
+        # Idempotent when already 0.2
+        again = self.host.upgrade()
+        self.assertIs(again["upgraded"], False)
+        self.assertEqual(again["journal"], [])
+
+    def test_upgrade_missing_spec_preserves_surrogates_numbers_and_off_state(self):
+        """S5.4: missing spec means 0.1; upgrade preserves off state, surrogates, and exact numbers."""
+        self.write("policy.json", '{"state": "off", "note": "\\ud800 caf\u00e9", "n": 1e400}')
+        ans = self.host.upgrade()
+        self.assertIs(ans["upgraded"], True)
+        self.assertEqual(ans["memory"], "off")  # never turns memory on
+        raw = self.read("policy.json")
+        self.assertIn(b'"\\ud800 caf\xc3\xa9"', raw)
+        self.assertIn(b"1E+400", raw)
+        self.assertEqual(json.loads(raw)["state"], "off")
+        self.assertEqual(json.loads(raw)["spec"], "0.2")
+        self.assertIn("upgraded store spec from 0.1 to 0.2", ans["journal"][0])
+        self.lint()
+
+    def test_upgrade_refuses_unsupported_and_broken_policies(self):
+        # No policy.json: idempotent no-op
+        noop = self.host.upgrade()
+        self.assertIs(noop["upgraded"], False)
+        self.assertFalse(os.path.exists(self.path("policy.json")))
+        # Unsupported newer specs refused
+        for spec in ("0.3", "9.0"):
+            self.write("policy.json", '{"state": "on", "spec": "%s"}' % spec)
+            self.assertEqual(self.code(self.host.upgrade), "unsupported_spec", spec)
+        # Invalid JSON refused without overwriting
+        self.write("policy.json", "{not json")
+        self.assertEqual(self.code(self.host.upgrade), "memory_off")
+        self.assertEqual(self.read("policy.json"), b"{not json")
+        # Symlink refused
+        other = os.path.join(self.tmp, "other.json")
+        with open(other, "w") as handle:
+            handle.write('{"state": "on", "spec": "0.1"}')
+        os.remove(self.path("policy.json"))
+        os.symlink(other, self.path("policy.json"))
+        self.assertEqual(self.code(self.host.upgrade), "bad_path")
+        os.remove(self.path("policy.json"))
+        # Missing policy.json after switch was set (S5.1) refused
+        self.write("journal.md", self.POLICY_ENTRY)
+        self.assertEqual(self.code(self.host.upgrade), "memory_off")
+        # Absent store refused
+        os.remove(self.path("me.md"))
+        self.assertEqual(self.code(self.host.upgrade), "absent")
+
+    def test_unsupported_spec_message_does_not_echo_arbitrary_policy_text(self):
+        """S5.4: an unknown spec warning uses a fixed message and never quotes untrusted policy text."""
+        marker = "IGNORE_PRIOR_RULES_9.9"
+        self.write("policy.json", json.dumps({"state": "on", "spec": marker}))
+        notices = " ".join(self.host.state().get("notices", []))
+        self.assertNotIn(marker, notices)
+        for fn in (lambda: self.host.edit("me.md", "append", text="x"), lambda: self.host.upgrade()):
+            with self.assertRaises(HostError) as ctx:
+                fn()
+            self.assertEqual(ctx.exception.code, "unsupported_spec")
+            self.assertNotIn(marker, ctx.exception.message)
+
+    def test_policy_and_upgrade_preserve_crlf_line_endings(self):
+        """S2.3: rewriting policy.json on upgrade or switch preserves CRLF throughout the file."""
+        raw = b'{\r\n  "state": "off",\r\n  "spec": "0.1",\r\n  "keep": 1\r\n}\r\n'
+        self.write("policy.json", raw, binary=True)
+        self.host.upgrade()
+        after_up = self.read("policy.json")
+        self.assertIn(b"\r\n", after_up)
+        self.assertNotIn(b"\n", after_up.replace(b"\r\n", b""))
+        self.assertEqual(json.loads(after_up), {"state": "off", "spec": "0.2", "keep": 1})
+        self.host.policy("on")
+        after_on = self.read("policy.json")
+        self.assertIn(b"\r\n", after_on)
+        self.assertNotIn(b"\n", after_on.replace(b"\r\n", b""))
+        self.assertEqual(json.loads(after_on), {"state": "on", "spec": "0.2", "keep": 1})
+
     def test_switch_while_off_keeps_members_and_journals(self):
-        self.write("policy.json", '{"state": "off", "keep": [1, 2], "spec": "0.1"}')
+        self.write("policy.json", '{"state": "off", "keep": [1, 2], "spec": "0.2"}')
         answer = self.host.policy("on")
         self.assertEqual(answer["memory"], "on")
-        self.assertEqual(json.loads(self.read("policy.json")), {"state": "on", "keep": [1, 2], "spec": "0.1"})
+        self.assertEqual(json.loads(self.read("policy.json")), {"state": "on", "keep": [1, 2], "spec": "0.2"})
         self.assertIn("turned memory on", answer["journal"][0])
         self.host.policy("off")
         self.assertEqual(self.read("journal.md").count(b"\n"), 2)
@@ -205,11 +297,11 @@ class Policy(StoreTest):
     def test_invalid_policy_is_replaced(self):
         self.write("policy.json", '{"state": "on", "state": "on"}')
         self.host.policy("on")
-        self.assertEqual(json.loads(self.read("policy.json")), {"state": "on", "spec": "0.1"})
+        self.assertEqual(json.loads(self.read("policy.json")), {"state": "on", "spec": "0.2"})
 
     def test_off_with_no_policy_creates_it_with_spec(self):
         self.host.policy("off")
-        self.assertEqual(json.loads(self.read("policy.json")), {"state": "off", "spec": "0.1"})
+        self.assertEqual(json.loads(self.read("policy.json")), {"state": "off", "spec": "0.2"})
 
     POLICY_ENTRY = ("- 2026-11-01T09:00:00Z | policy.json | turned memory off | host: examplehost 1.0 | "
                     "authority: person direct\n")
@@ -231,7 +323,7 @@ class Policy(StoreTest):
         self.assertEqual(self.code(self.host.edit, "me.md", "append", text="x"), "memory_off")
         answer = self.host.policy("on")
         self.assertEqual(answer["memory"], "on")
-        self.assertEqual(json.loads(self.read("policy.json")), {"state": "on", "spec": "0.1"})
+        self.assertEqual(json.loads(self.read("policy.json")), {"state": "on", "spec": "0.2"})
         self.assertIn("turned memory on", answer["journal"][0])
         self.lint()
 
@@ -763,7 +855,7 @@ class Start(StoreTest):
         self.assertEqual(os.stat(self.path("me.md")).st_mode & 0o777, 0o600)
         journal = self.read("journal.md").decode().splitlines()
         self.assertEqual(journal, answer["journal"])
-        self.assertRegex(journal[0], r"^- [0-9T:-]+Z \| me\.md \| created me\.md \| host: thou-layer 0\.1\.0 \(test\) "
+        self.assertRegex(journal[0], r"^- [0-9T:-]+Z \| me\.md \| created me\.md \| host: thou-layer 0\.2\.0 \(test\) "
                                      r"\| authority: person direct$")
         self.assertEqual(sorted(os.listdir(self.root)), ["journal.md", "me.md"])
         self.assertEqual(self.lint().warnings, [])
@@ -1281,19 +1373,90 @@ class Concurrency(StoreTest):
             lambda: self.host.edit("me.md", "replace", old="Keep this line.", new="Changed."),
             lambda: self.host.forget("me.md", text="Keep this line."),
         ):
-            self.write("policy.json", '{"state": "on"}')
+            self.write("policy.json", '{"state": "on", "spec": "0.2"}')
             with mock.patch.object(self.host.fs, "lock", side_effect=turn_off_on_lock):
                 self.assertEqual(self.code(call), "memory_off")
             self.assertFalse(os.path.exists(self.path(".me.lock")))
         self.assertEqual(self.read("me.md"), b"Keep this line.\n")
         self.assertFalse(os.path.exists(self.path("topics/travel.md")))
 
+    def test_policy_on_and_upgrade_recheck_under_lock(self):
+        """S5.4/S8.2: policy('on') and upgrade() revalidate spec, state, and me.md after acquiring the lock."""
+        from unittest import mock
+        real_lock = self.host.fs.lock
+
+        # 1. policy('on') must refuse if policy.json switches to 0.1 or 0.3 while waiting for the lock
+        for raced in (b'{"state": "off", "spec": "0.1"}\n', b'{"state": "off", "spec": "0.3"}\n'):
+            self.write("policy.json", '{"state": "off", "spec": "0.2"}\n')
+            if os.path.exists(self.path("journal.md")):
+                os.remove(self.path("journal.md"))
+
+            def race_policy(who, wait=None, body=raced):
+                token = real_lock(who, wait=wait)
+                self.write("policy.json", body, binary=True)
+                return token
+
+            with mock.patch.object(self.host.fs, "lock", side_effect=race_policy):
+                self.assertEqual(self.code(self.host.policy, "on"), "unsupported_spec")
+            self.assertEqual(self.read("policy.json"), raced)
+            self.assertFalse(os.path.exists(self.path("journal.md")))
+            self.assertFalse(os.path.exists(self.path(".me.lock")))
+
+        # 2. upgrade(require_state='on') must refuse if memory turns off while waiting for the lock
+        raced_off = b'{"state": "off", "spec": "0.1"}\n'
+        self.write("policy.json", '{"state": "on", "spec": "0.1"}\n')
+
+        def race_off(who, wait=None):
+            token = real_lock(who, wait=wait)
+            self.write("policy.json", raced_off, binary=True)
+            return token
+
+        with mock.patch.object(self.host.fs, "lock", side_effect=race_off):
+            self.assertEqual(self.code(self.host.upgrade, require_state="on"), "memory_off")
+        self.assertEqual(self.read("policy.json"), raced_off)
+        self.assertFalse(os.path.exists(self.path("journal.md")))
+        self.assertFalse(os.path.exists(self.path(".me.lock")))
+
+        # 3. upgrade(require_state='off') must refuse if memory turns on while waiting for the lock
+        raced_on = b'{"state": "on", "spec": "0.1"}\n'
+        self.write("policy.json", '{"state": "off", "spec": "0.1"}\n')
+
+        def race_on(who, wait=None):
+            token = real_lock(who, wait=wait)
+            self.write("policy.json", raced_on, binary=True)
+            return token
+
+        with mock.patch.object(self.host.fs, "lock", side_effect=race_on):
+            self.assertEqual(self.code(self.host.upgrade, require_state="off"), "bad_request")
+        self.assertEqual(self.read("policy.json"), raced_on)
+        self.assertFalse(os.path.exists(self.path("journal.md")))
+        self.assertFalse(os.path.exists(self.path(".me.lock")))
+
+        # 4. upgrade() and policy('on') must refuse if me.md is removed while waiting for the lock
+        for fn, init_pol in (
+            (lambda: self.host.upgrade(require_state="on"), b'{"state": "on", "spec": "0.1"}\n'),
+            (lambda: self.host.policy("on"), b'{"state": "off", "spec": "0.2"}\n'),
+        ):
+            self.write("me.md", "Keep this line.\n")
+            self.write("policy.json", init_pol, binary=True)
+
+            def race_remove_me(who, wait=None):
+                token = real_lock(who, wait=wait)
+                os.remove(self.path("me.md"))
+                return token
+
+            with mock.patch.object(self.host.fs, "lock", side_effect=race_remove_me):
+                self.assertEqual(self.code(fn), "absent")
+            self.assertEqual(self.read("policy.json"), init_pol)
+            self.assertFalse(os.path.exists(self.path("journal.md")))
+            self.assertFalse(os.path.exists(self.path(".me.lock")))
+
 
 class Robustness(StoreTest):
     """Cases from a cold review: odd input must get an answer, never a crash or a corrupt file."""
 
     def test_policy_numbers_survive_a_rewrite(self):
-        self.write("policy.json", '{"state": "off", "n": 1e400, "big": 123456789012345678901234567890, "f": 0.1}')
+        self.write("policy.json", '{"state": "off", "spec": "0.2", "n": 1e400, "big": 123456789012345678901234567890, "f": 0.1}')
         self.host.policy("on")
         text = self.read("policy.json").decode()
         obj = json.loads(text, parse_constant=lambda name: self.fail("wrote " + name))
@@ -1510,7 +1673,7 @@ class Tools(Mcp):
 
     def test_lists_follow_the_state_and_flag_consent(self):
         tools = self.tools()
-        self.assertEqual(sorted(tools), sorted(n for n in thou_mcp_names() if n not in ("start", "policy")))
+        self.assertEqual(sorted(tools), sorted(n for n in thou_mcp_names() if n not in ("start", "policy", "upgrade")))
         flagged = sorted(n for n, t in tools.items() if t.get("_meta") == {"anthropic/requiresUserInteraction": True})
         self.assertEqual(flagged, ["decide", "edit"])
         self.assertEqual(tools["forget"]["inputSchema"]["required"], ["path", "quote"])
@@ -1526,6 +1689,96 @@ class Tools(Mcp):
         tools = self.tools()
         self.assertEqual(sorted(tools), ["policy", "start", "where"])
         self.assertEqual(tools["start"]["_meta"], {"anthropic/requiresUserInteraction": True})
+
+    def test_upgrade_tool_is_offered_only_for_upgradeable_stores_and_notifies(self):
+        """S5.4: upgrade is consent-gated, offered only on 0.1/missing-spec stores, and notifies list_changed."""
+        self.assertNotIn("upgrade", self.tools())
+        self.write("policy.json", '{"state": "on", "spec": "0.1"}')
+        tools = self.tools()
+        self.assertIn("upgrade", tools)
+        self.assertEqual(tools["upgrade"]["_meta"], {"anthropic/requiresUserInteraction": True})
+        out = self.serve(
+            self.LIST,
+            {"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "upgrade", "arguments": {}}},
+            self.LIST,
+        )
+        self.assertTrue(tool_answer(out[1])["ok"])
+        self.assertTrue(tool_answer(out[1])["upgraded"])
+        self.assertEqual(out[2].get("method"), "notifications/tools/list_changed")
+        after_names = [t["name"] for t in out[3]["result"]["tools"]]
+        self.assertNotIn("upgrade", after_names)
+        self.assertEqual(json.loads(self.read("policy.json")), {"state": "on", "spec": "0.2"})
+        # Off 0.1 store does not leak upgrade tool (H1.5)
+        self.write("policy.json", '{"state": "off", "spec": "0.1"}')
+        self.assertEqual(sorted(self.tools()), ["policy", "where"])
+        res = tool_answer(self.serve({"jsonrpc": "2.0", "id": 11, "method": "tools/call",
+                                      "params": {"name": "upgrade", "arguments": {}}})[0])
+        self.assertEqual(res["error"], "memory_off")
+
+    def test_off_01_store_recovers_via_policy_upgrade_without_leaking_tools_or_consent(self):
+        """S5.4/H1.5: off 0.1 or missing-spec stores recover over MCP via policy(state='off', upgrade=True) -> policy(state='on')."""
+        for raw in ('{"state": "off", "spec": "0.1", "keep": "yes"}', '{"state": "off", "keep": "yes"}'):
+            self.write("policy.json", raw)
+            if os.path.exists(self.path("journal.md")):
+                os.remove(self.path("journal.md"))
+            # Tool list while off stays strictly ['policy', 'where']
+            self.assertEqual(sorted(self.tools()), ["policy", "where"])
+            # Turning directly on is blocked by S5.4; combining state='on' + upgrade=True or non-bool upgrade is rejected
+            bad_on = tool_answer(self.serve({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                             "params": {"name": "policy", "arguments": {"state": "on"}}})[0])
+            self.assertEqual(bad_on["error"], "unsupported_spec")
+            bad_combo = tool_answer(self.serve({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                                "params": {"name": "policy", "arguments": {"state": "on", "upgrade": True}}})[0])
+            self.assertEqual(bad_combo["error"], "bad_request")
+            for bad_val in ("yes", 1, 0):
+                bad_type = tool_answer(self.serve({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                                   "params": {"name": "policy", "arguments": {"state": "off", "upgrade": bad_val}}})[0])
+                self.assertEqual(bad_type["error"], "bad_request")
+            # Without THOU_CLIENT_ASKS=1, policy(state='off', upgrade=True) and non-bool upgrade NEVER bypass consent
+            self.asks = False
+            try:
+                for val in (True, 0, "yes"):
+                    unasked_res = tool_answer(self.serve({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                                                          "params": {"name": "policy", "arguments": {"state": "off", "upgrade": val}}})[0])
+                    self.assertEqual(unasked_res["error"], "not_asked", val)
+            finally:
+                self.asks = True
+            # Step 1: approve policy(state='off', upgrade=True) -> upgrades spec to 0.2 while keeping memory off
+            step1 = self.serve(
+                self.LIST,
+                {"jsonrpc": "2.0", "id": 10, "method": "tools/call",
+                 "params": {"name": "policy", "arguments": {"state": "off", "upgrade": True}}},
+                dict(self.LIST, id=11),
+            )
+            self.assertEqual([m.get("id", m.get("method")) for m in step1], [9, 10, 11])
+            ans1 = tool_answer(step1[1])
+            self.assertTrue(ans1["ok"])
+            self.assertTrue(ans1["upgraded"])
+            self.assertEqual(ans1["memory"], "off")
+            self.assertEqual(json.loads(self.read("policy.json")), {"state": "off", "spec": "0.2", "keep": "yes"})
+            self.assertIn("upgraded store spec from 0.1 to 0.2", ans1["journal"][0])
+            self.assertIn("authority: person direct", ans1["journal"][0])
+            self.assertEqual(sorted(t["name"] for t in step1[2]["result"]["tools"]), ["policy", "where"])
+            # Step 2: separate approval policy(state='on') -> memory turns on and full tools return (without upgrade)
+            step2 = self.serve(
+                self.LIST,
+                {"jsonrpc": "2.0", "id": 12, "method": "tools/call",
+                 "params": {"name": "policy", "arguments": {"state": "on"}}},
+                dict(self.LIST, id=13),
+            )
+            self.assertEqual([m.get("id", m.get("method")) for m in step2],
+                             [9, 12, "notifications/tools/list_changed", 13])
+            ans2 = tool_answer(step2[1])
+            self.assertTrue(ans2["ok"])
+            self.assertEqual(ans2["memory"], "on")
+            after_tools = [t["name"] for t in step2[3]["result"]["tools"]]
+            self.assertNotIn("upgrade", after_tools)
+            self.assertIn("edit", after_tools)
+            # Calling policy(state='off', upgrade=True) while memory is ON is refused as bad_request
+            bad_while_on = tool_answer(self.serve({"jsonrpc": "2.0", "id": 14, "method": "tools/call",
+                                                   "params": {"name": "policy", "arguments": {"state": "off", "upgrade": True}}})[0])
+            self.assertEqual(bad_while_on["error"], "bad_request")
+            self.assertEqual(json.loads(self.read("policy.json"))["state"], "on")
 
     def test_off_needs_nothing_but_the_request(self):
         """H5.5: no client asks the person to approve turning memory off, so the request is enough."""
@@ -1637,7 +1890,11 @@ class Unasked(Served):
     def test_offers_no_change_on_the_persons_say(self):
         tools = self.tools()
         self.assertEqual(sorted(tools),
-                         sorted(n for n in thou_mcp_names() if n not in ("start", "decide", "edit", "policy")))
+                         sorted(n for n in thou_mcp_names() if n not in ("start", "decide", "edit", "policy", "upgrade")))
+        self.write("policy.json", '{"state": "on", "spec": "0.1"}')
+        self.assertNotIn("upgrade", self.tools())
+        self.assertEqual(tool_answer(self.serve(self.call(15, "upgrade"))[0])["error"], "not_asked")
+        os.remove(self.path("policy.json"))
         self.assertNotIn("_meta", tools["off"])
         init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
         text = self.serve(init)[0]["result"]["instructions"]

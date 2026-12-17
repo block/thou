@@ -358,7 +358,7 @@ class RequirementTests(RuntimeTests):
     def test_policy_off_in_every_other_case(self):
         """S5.2: not an object, no state, or a member twice at any depth."""
         for text, reason in (('[{"state": "on"}]', "not a JSON object"), ('"on"', "not a JSON object"),
-                             ("{}", "no state"), ('{"spec": "0.1"}', "no state"),
+                             ("{}", "no state"), ('{"spec": "0.2"}', "no state"),
                              ('{"state": "on", "x": {"a": 1, "a": 2}}', 'member "a" more than once'),
                              ('{"state": "on", "x": [{"b": 1, "b": 1}]}', 'member "b" more than once')):
             self.put("policy.json", text)
@@ -368,13 +368,16 @@ class RequirementTests(RuntimeTests):
         self.put("policy.json", '{"state": "on", "x": {"a": 1, "b": {"a": 2}}}')
         self.assertEqual(self.report()[1]["policy"]["state"], "on")
 
-    def test_a_missing_spec_is_a_note(self):
-        """S5.5: a host that creates policy.json should write spec. Off by the person's choice is a note too."""
+    def test_a_missing_spec_is_a_warning(self):
+        """S5.4: a missing spec means 0.1, which v0.2 hosts must not write to until upgraded. Off by choice is a note."""
         self.put("policy.json", '{"state": "on"}')
-        self.assert_found('no spec', "notes")
-        self.put("policy.json", '{"state": "on", "spec": "0.1"}')
+        report = self.report()[1]
+        self.assertIs(report["policy"]["writable"], False)
+        self.assert_found("no spec: hosts read the store as version 0.1", "warnings")
+        self.put("policy.json", '{"state": "on", "spec": "0.2"}')
+        self.assertEqual(self.findings("warnings"), [])
         self.assertEqual(self.findings("notes"), [])
-        self.put("policy.json", '{"state": "off", "spec": "0.1"}')
+        self.put("policy.json", '{"state": "off", "spec": "0.2"}')
         self.assert_found("policy.json: memory is off by the person's choice", "notes")
 
     def test_a_file_that_goes_is_reported(self):
