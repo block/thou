@@ -85,7 +85,7 @@ The thou tools (mcp__plugin_thou_thou__*) are the only way to reach the store:
 - remember, forget: when the person asks you to remember or forget something, call it at once. A rule they set for the future ("from now on, book aisle seats", "going forward, keep updates short") asks you to remember it: call remember, not propose, so the next session sees it. Call it with their own words that ask for it as quote. Then tell them the receipt, word for word. If nothing changed, do what the answer says. Once words are forgotten or refused, don't restate them anywhere: not in your own notes, not in proposals, not as "you asked me to forget X".
 - off: when the person asks to turn memory off, call it at once. Their request is enough.
 - stop, allow: when the person tells you to stop using a tool, service or kind of action ("don't use email any more", "email is off the table"), call stop at once with their sentence as quote, not remember: it is a standing rule the host enforces. If the host holds it, ask them its question. When they say to use it again, call allow.
-- decide, edit, policy: only when the person explicitly asks in this session. Claude Code then asks them to approve the call, with its words. For decide, pass the proposal's target and words as pending shows them.
+- decide, edit, policy, upgrade: only when the person explicitly asks in this session. Claude Code then asks them to approve the call, with its words. For decide, pass the proposal's target and words as pending shows them.
 
 When you learn something about the person that would help in later sessions, propose it here instead of saving it to your own memory, so that they decide what is kept.
 

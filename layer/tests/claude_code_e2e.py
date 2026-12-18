@@ -34,7 +34,7 @@ import tempfile
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = "mcp__plugin_thou_thou__"
 READ_TOOLS = ",".join(TOOLS + t for t in ("mount", "where", "list", "recall", "pending", "propose"))
-CONSENT = ("start", "decide", "edit", "policy")
+CONSENT = ("start", "decide", "edit", "policy", "upgrade")
 QUOTED = ("remember", "forget")
 # Bypass-mode sessions get no built-in file, shell or web tools: deny rules hold in every mode, so a session
 # that falls back to them can't reach any folder at all, including a real ~/.me.

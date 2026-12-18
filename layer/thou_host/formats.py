@@ -1,4 +1,4 @@
-"""The thou v0.1 file formats (STORE.md): names, policy.json, proposals, journal entries.
+"""The thou v0.2 file formats (STORE.md): names, policy.json, proposals, journal entries.
 
 Pure functions only. Nothing here touches the file system.
 """
@@ -9,7 +9,8 @@ import json
 import re
 import unicodedata
 
-SPEC = "0.1"
+SPEC = "0.2"
+PRIOR_SPECS = ("0.1",)
 NO_RECEIPT = "The change happened, but I could not write its journal entry, so it has no receipt (S8.7)."
 
 # Digits are written [0-9], never \d: in Python, \d also matches non-ASCII digits.
@@ -156,9 +157,21 @@ def parse_policy(data):
     return "off", 'policy.json says "state": %s, and only "on" means on' % quoted(obj["state"]), obj
 
 
+def policy_spec(obj):
+    """S5.4: effective spec of a parsed policy.json object; a missing spec means 0.1."""
+    if obj is None:
+        return None
+    return obj["spec"] if "spec" in obj else "0.1"
+
+
 def spec_supported(obj):
-    """S5.4: a missing spec means 0.1. Any other value is unsupported."""
-    return obj is None or "spec" not in obj or obj["spec"] == SPEC
+    """S5.4: a store with no policy.json is writable; otherwise spec must match SPEC."""
+    return obj is None or obj.get("spec") == SPEC
+
+
+def spec_upgradeable(obj):
+    """S5.4: an earlier store format this host knows how to upgrade with the person's approval."""
+    return obj is not None and policy_spec(obj) in PRIOR_SPECS
 
 
 _SURROGATE = re.compile("[\ud800-\udfff]")
@@ -215,8 +228,11 @@ def shown_name(name):
     return name if re.fullmatch(r"[A-Za-z0-9._-]{1,80}", name) else quoted(name, 60)
 
 
-def policy_bytes(obj):
-    return (_json(obj) + "\n").encode("utf-8")
+def policy_bytes(obj, original=None):
+    text = _json(obj) + "\n"
+    if original and b"\r\n" in original:
+        text = text.replace("\n", "\r\n")
+    return text.encode("utf-8")
 
 
 # --- proposals (S6) ---------------------------------------------------------

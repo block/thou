@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""thou-lint: a static validator for a thou v0.1 store (STORE.md).
+"""thou-lint: a static validator for a thou v0.2 store (STORE.md).
 
-It checks that the files in a store follow the v0.1 format. It is not a host.
+It checks that the files in a store follow the v0.2 format. It is not a host.
 It never writes, never follows symlinks inside the store, and never reads
 `.git/` or unknown top-level entries. Standard library only.
 
@@ -38,7 +38,7 @@ JOURNAL_PATH_RE = re.compile(r"-|me\.md|watches\.md|rules\.md|policy\.json|(?:to
 RULE_RE = re.compile(r'- (stop|ask):[ \t]*([^|]*?)[ \t]*\|[ \t]*tools:[ \t]*([^|]*?)[ \t]*\|[ \t]*since[ \t]+([^ \t|]+)'
                      r'(?:[ \t]*\|[ \t]*asked[ \t]+([^ \t|]+))?[ \t]*\|[ \t]*"(.*)"[ \t]*')
 AUTHORITY_RE = re.compile(r"person direct|external edit|accepted proposal " + ID)
-SUPPORTED_SPECS = ("0.1",)  # before 1.0, each minor version is its own format (S5.4)
+SUPPORTED_SPECS = ("0.2",)  # before 1.0, each minor version is its own format (S5.4)
 STATUSES = ("pending", "accepted", "refused")
 REQUIRED = ("status", "target", "proposed-by", "proposed-at", "basis")
 LOCK = ".me.lock"
@@ -191,16 +191,18 @@ def check_policy(rep, root):
         return off('state must be exactly "on" or "off"')
 
     if "spec" not in data:
-        rep.note(rel, 'no spec: hosts read the store as version 0.1 '
-                      '(a host that creates policy.json should write "spec": "0.1")')
+        policy["writable"] = False
+        rep.warn(rel, 'no spec: hosts read the store as version 0.1, which is not a version v0.2 hosts support; '
+                      'hosts must not write to this store until upgraded to "0.2", except to turn memory off')
         return
     spec = data["spec"]
     policy["spec"] = spec
     if spec not in SUPPORTED_SPECS:
         policy["writable"] = False
         shown = spec if isinstance(spec, str) else json.dumps(spec)
-        rep.warn(rel, "spec %s is not a version v0.1 hosts support; hosts must not write to "
-                      "this store, except to turn memory off" % shown)
+        rep.warn(rel, "spec %s is not a version v0.2 hosts support; hosts must not write to "
+                      "this store, except to turn memory off or to upgrade an earlier format with the person's "
+                      "approval" % shown)
 
 
 HASH_RE = re.compile(r"[0-9a-f]{16,64}")
@@ -618,7 +620,7 @@ def render(rep):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Validate a thou v0.1 store (static; not a host).")
+    parser = argparse.ArgumentParser(description="Validate a thou v0.2 store (static; not a host).")
     parser.add_argument("store", help="path to the store directory (the ME_HOME or ~/.me directory)")
     parser.add_argument("--json", action="store_true", help="print a JSON report")
     args = parser.parse_args(argv)

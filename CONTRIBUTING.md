@@ -23,7 +23,7 @@ These rules define the project. A pull request that violates one is declined reg
 
 1. Fork the repository and work on a branch.
 2. Keep each pull request to one change. Fill in the [pull request template](.github/pull_request_template.md): what changed, what the person gains, and what could weaken their say. If you use a coding agent, see [.agents/skills/create-pr/SKILL.md](./.agents/skills/create-pr/SKILL.md).
-3. When the change affects people or hosts, add a line to the `Unreleased` section of [CHANGELOG.md](./CHANGELOG.md), under "For the person" or "For hosts".
+3. When the change affects people or hosts, add a short bullet to the `Unreleased` section of [CHANGELOG.md](./CHANGELOG.md) under `Added`, `Changed`, `Fixed`, or `Upgrading`.
 4. Sign off every commit, which certifies the [Developer Certificate of Origin](https://developercertificate.org/):
 
    ```sh
@@ -54,6 +54,20 @@ A maintainer reviews external submissions before approving fork workflow runs, s
 ## Review
 
 [CODEOWNERS](./CODEOWNERS) review every pull request. A push after approval needs a fresh review. Reviewers label blocking feedback `[P2]` and non-blocking suggestions `[P3]`. Governance is in [GOVERNANCE.md](./GOVERNANCE.md).
+
+## Versioning and releases
+
+Each release is a tag of the form `vX.Y.Z`. A host that claims conformance names the release and the level, for example "conforms to thou v0.2.0 at the Steward level". Every `0.x` release is an experimental draft, and before `1.0` versions follow three rules:
+
+- **Patch (`0.1.1`):** wording changes only. Anything conforming to `0.1.0` also conforms to `0.1.1`.
+- **Minor (`0.2.0`):** any change to what conforms (a requirement, file format, level, or test). Each minor version is its own store format ([STORE.md S5.4](./protocol/STORE.md#5-policyjson)).
+- **Version `1.0`:** no date yet; targeted after two independent hosts pass conformance and neutral governance is in place.
+
+To publish a release:
+
+1. In one pull request, move `Unreleased` entries in [CHANGELOG.md](./CHANGELOG.md) under a dated `## [X.Y.Z] - YYYY-MM-DD` heading with compare links, and point the links in [SETUP.md](./protocol/SETUP.md#the-setup-instruction) at the new tag. Merge it into `main`.
+2. On GitHub's Releases page, create the `vX.Y.Z` tag at that merge commit. Title the release `thou vX.Y.Z`, copy the notes from the changelog entry, and publish it as a full release (not a pre-release) so `releases/latest` updates and the `SETUP.md` tag links resolve immediately.
+3. Share the release URL.
 
 ## Security
 
