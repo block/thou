@@ -2898,6 +2898,35 @@ class Said(unittest.TestCase):
             json.dump(data, handle)
         self.assertEqual(said.latest(), (None, None))
 
+    def test_overlapping_sessions_keep_both_messages(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier, BrokenBarrierError
+        from unittest import mock
+        said, who = self.said, (12345, "test")
+        write = said._write
+        ready = Barrier(2)
+
+        def overlap(client, data):
+            # Let both hooks read before either writes, if the second can enter.
+            try:
+                ready.wait(timeout=0.5)
+            except BrokenBarrierError:
+                pass  # With the lock, only the first writer can be here.
+            write(client, data)
+
+        prompts = {"person": "I like blue.", "writer": "Summarize the session."}
+        with mock.patch.object(said, "_write", overlap), ThreadPoolExecutor(2) as pool:
+            jobs = [pool.submit(said.record, prompt, who, sid) for sid, prompt in prompts.items()]
+            for job in jobs:
+                job.result(timeout=5)
+        for sid, prompt in prompts.items():
+            said.mark(sid, who)
+            self.assertEqual(said.latest(who)[0], prompt)
+        said.clear(who)
+        self.assertEqual(os.listdir(said.folder()), [".lock"])
+        lock = os.stat(os.path.join(said.folder(), ".lock"))
+        self.assertEqual((lock.st_size, lock.st_mode & 0o777), (0, 0o600))
+
     def test_every_kept_message_is_scrubbed_and_old_ones_go(self):
         """H5.2: a forget scrubs every client's kept message, and a session that never ended leaves its message
         only until the next session starts, or a day at most."""
@@ -3018,7 +3047,9 @@ class Said(unittest.TestCase):
 
 
 def glob_files(folder):
-    return sorted(os.path.join(folder, n) for n in os.listdir(folder)) if os.path.isdir(folder) else []
+    if not os.path.isdir(folder):
+        return []
+    return sorted(os.path.join(folder, n) for n in os.listdir(folder) if n != ".lock")
 
 
 def thou_mcp_names():

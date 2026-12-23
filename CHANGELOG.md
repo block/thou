@@ -2,6 +2,12 @@
 
 All notable changes to `thou` are documented here. Pre-1.0 (`0.x`) releases are experimental drafts; see [CONTRIBUTING.md](./CONTRIBUTING.md#versioning-and-releases) for versioning rules and release steps.
 
+## [Unreleased]
+
+### Fixed
+
+- When two sessions in the same app save their latest message at once, each keeps its own message.
+
 ## [0.2.0] - 2026-12-18
 
 ### Upgrading from 0.1.0
