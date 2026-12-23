@@ -1323,6 +1323,23 @@ class Formats(unittest.TestCase):
 
 
 class Concurrency(StoreTest):
+    def test_start_rechecks_policy_under_lock(self):
+        from unittest import mock
+        os.remove(self.path("me.md"))
+        lock = self.host.fs.lock
+
+        def change_policy(who):
+            self.write("policy.json", policy)
+            return lock(who)
+
+        for policy, error in (('{"state":"off","spec":"0.2"}', "memory_off"),
+                              ('{"state":"on","spec":"0.1"}', "unsupported_spec")):
+            self.write("policy.json", '{"state":"on","spec":"0.2"}')
+            with mock.patch.object(self.host.fs, "lock", side_effect=change_policy):
+                self.assertEqual(self.code(self.host.start, "I like blue."), error)
+            self.assertEqual(os.listdir(self.root), ["policy.json"])
+            self.assertEqual(self.read("policy.json"), policy.encode())
+
     def test_two_processes_accept_same_target(self):
         env = {"PATH": os.environ.get("PATH", ""), "HOME": self.tmp, "ME_HOME": self.root, "THOU_CLIENT_ASKS": "1"}
         for round_ in range(15):
