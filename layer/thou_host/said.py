@@ -31,6 +31,7 @@ its words out of every kept message, and at session start the messages of client
 more than a day old, are deleted (H5.2).
 """
 
+import fcntl
 import hashlib
 import json
 import os
@@ -39,6 +40,7 @@ import subprocess
 import tempfile
 import time
 import unicodedata
+from contextlib import contextmanager
 
 FOLDER_ENV = "THOU_SAID_DIR"
 MOST_PROMPT = 20000  # characters of the person's message kept, at most
@@ -127,34 +129,54 @@ def _switch(data, who, sid):
     return out
 
 
+@contextmanager
+def _locked():
+    """Serialize updates across hooks. Prompt files get renamed, so lock a stable, empty file instead.
+    Never unlink it under another waiter. Closing the descriptor releases the lock, even on exit."""
+    fd = os.open(os.path.join(folder(), ".lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
 def record(prompt, who=None, sid=None):
     """The hook: keep the person's latest message for this client and session, replacing the one before."""
     who = who or client()
-    before = _switch(_read(who), who, sid)
-    number = before["n"] + 1 if isinstance(before.get("n"), int) else 1
-    session = before.get("session") if isinstance(before.get("session"), str) else os.urandom(8).hex()
-    before.update(prompt=prompt[:MOST_PROMPT], at=time.time(), n=number, session=session, salt=os.urandom(16).hex())
-    _write(who, before)
+    os.makedirs(folder(), mode=0o700, exist_ok=True)
+    with _locked():
+        before = _switch(_read(who), who, sid)
+        number = before["n"] + 1 if isinstance(before.get("n"), int) else 1
+        session = before.get("session") if isinstance(before.get("session"), str) else os.urandom(8).hex()
+        before.update(prompt=prompt[:MOST_PROMPT], at=time.time(), n=number, session=session, salt=os.urandom(16).hex())
+        _write(who, before)
 
 
 def unreadable(sid=None, who=None):
     """The hook, for a message it can't read: this session's latest message is none, and no older one stands in."""
     who = who or client()
-    data = {k: v for k, v in _switch(_read(who), who, sid).items() if k not in _RECORD}
-    if "others" in data:
-        _write(who, data)
-    else:
-        clear(who)
+    if not os.path.isdir(folder()):
+        return
+    with _locked():
+        data = {k: v for k, v in _switch(_read(who), who, sid).items() if k not in _RECORD}
+        if "others" in data:
+            _write(who, data)
+        else:
+            _clear(who, None)
 
 
 def mark(sid, who=None):
     """The pre-tool hook, as a session calls remember or forget: that session's message is the one the server
     reads. A session with no message kept leaves none on top, so nothing rests on another session's words."""
     who = who or client()
-    data = _read(who)
-    if data is None or data.get("sid") == sid:
+    if not os.path.isdir(folder()):
         return
-    _write(who, _switch(data, who, sid))
+    with _locked():
+        data = _read(who)
+        if data is None or data.get("sid") == sid:
+            return
+        _write(who, _switch(data, who, sid))
 
 
 def _files():
@@ -204,8 +226,9 @@ def scrub(text, who=None):
                 after["others"] = {k: cut(v) for k, v in _parked(data).items()}
             if after == data:
                 break
-            if _replace(path, after, data):
-                break
+            with _locked():
+                if _replace(path, after, data):
+                    break
 
 
 MOST_AGE = 24 * 3600  # seconds a kept message may outlive a session that never ended
@@ -242,7 +265,9 @@ def sweep(now=None):
             continue
         if data is None or old or not _alive(data.get("client")):
             try:
-                os.unlink(path)
+                with _locked():
+                    if _load(path) == data:  # a hook may have written a new message during the process check
+                        os.unlink(path)
             except OSError:
                 pass
 
@@ -254,7 +279,6 @@ def _write(who, record):
 def _replace(path, record, before=None):
     """Write the file whole, by rename. With before, only if the file still holds it; returns whether it wrote."""
     place = os.path.dirname(path)
-    os.makedirs(place, mode=0o700, exist_ok=True)
     data = json.dumps(record)
     handle, temp = tempfile.mkstemp(dir=place, prefix=".said-")
     try:
@@ -278,6 +302,13 @@ def clear(who=None, sid=None):
     """At session start: no message yet. At a session's end, with its id: that session's message goes, and the
     client's other sessions keep theirs."""
     who = who or client()
+    if not os.path.isdir(folder()):
+        return
+    with _locked():
+        _clear(who, sid)
+
+
+def _clear(who, sid):
     data = _read(who) if sid is not None else None
     if data is not None:
         others = _parked(data)
