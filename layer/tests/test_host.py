@@ -1216,6 +1216,62 @@ class Forgotten(StoreTest):
         self.assertFalse(os.path.exists(self.path("proposals/%s.md" % plot)))
         self.lint()
 
+    def test_forget_removes_a_pending_proposals_reason_but_keeps_its_other_words(self):
+        fact = "I live on Blue Island."
+        self.write("me.md", fact + "\n")
+        rel = "proposals/20261112T170301Z-7f3a.md"
+        original = PROPOSAL.replace("You asked twice.", '"%s"\nextra: keep' % fact).replace("\n", "\r\n")
+        self.write(rel, original)
+        both = self.host.propose("me.md", fact + "\nI ride to work.", fact)["file"]
+        other = self.host.propose("me.md", "I like tea.", "You asked twice.")["file"]
+        untouched = self.read(other)
+
+        self.host.forget("me.md", fact)
+
+        pending = Host(self.root).pending()["proposals"]
+        self.assertEqual(len(pending), 3)
+        self.assertNotIn(fact, json.dumps(pending))
+        self.assertEqual(self.read(rel), original.replace('"%s"' % fact, "—").encode())
+        self.assertNotIn(fact.encode(), self.read(both))
+        self.assertEqual(Proposal(os.path.basename(both), self.read(both)).body, "I ride to work.\n")
+        self.assertEqual(self.read(other), untouched)
+        journal = self.read("journal.md")
+        self.assertNotIn(fact.encode(), journal)
+        for path in (rel, both):
+            self.assertEqual(journal.count(path.encode()), 1)
+        self.lint()
+
+    def test_forget_checks_literal_reasons_even_without_hashes(self):
+        for fact in ("Will", "—"):
+            self.write("me.md", fact + "\n")
+            rel = self.host.propose("me.md", "I like tea.", fact)["file"]
+            self.host.forget("me.md", fact)
+            self.assertNotIn(fact.encode(), self.read(rel))
+        self.lint()
+
+    def test_forgetting_a_whole_file_checks_each_line_of_it_against_the_reason(self):
+        self.write("topics/travel.md", "Will\nI like blue.\n")
+        rel = self.host.propose("me.md", "I like tea.", "Will")["file"]
+        self.host.forget("topics/travel.md")
+        self.assertNotIn(b"Will", self.read(rel))
+
+    def test_forgetting_a_reason_preserves_a_concurrent_edit(self):
+        from unittest import mock
+        fact = "I live on Blue Island."
+        self.write("me.md", fact + "\n")
+        rel = self.host.propose("me.md", "I like tea.", fact)["file"]
+        replace = self.host.fs.replace
+
+        def edit_first(path, change):
+            if path == rel:
+                self.write(rel, self.read(rel).replace(b"tea", b"coffee"), binary=True)
+            return replace(path, change)
+
+        with mock.patch.object(self.host.fs, "replace", side_effect=edit_first):
+            self.host.forget("me.md", fact)
+        self.assertIn(b"I like coffee.", self.read(rel))
+        self.assertNotIn(fact.encode(), self.read(rel))
+
     def test_part_of_a_line_and_a_whole_file(self):
         self.write("me.md", "- I'm learning to drive and my test is in March.\n")
         self.host.forget("me.md", " and my test is in March")

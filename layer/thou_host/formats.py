@@ -354,6 +354,14 @@ class Proposal:
         lines[index + 1:index + 1] = extra
         return "".join(lines).encode("utf-8")
 
+    def without_basis(self):
+        """Remove a forgotten reason (H5.2). S6.4 requires a nonempty basis. Keep every other byte."""
+        lines = list(self.lines)
+        index = self.field_lines["basis"]
+        replacement = "—" if self.fields["basis"] != "—" else "…"
+        lines[index] = "basis: " + replacement + _eol_of(lines[index])
+        return "".join(lines).encode("utf-8")
+
     def revised(self, body):
         """The file with a new body. The front matter and the blank line after it stay byte for byte."""
         head = self.lines[:self.close + 1]
