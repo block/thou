@@ -2,6 +2,12 @@
 
 All notable changes to `thou` are documented here. Pre-1.0 (`0.x`) releases are experimental drafts; see [CONTRIBUTING.md](./CONTRIBUTING.md#versioning-and-releases) for versioning rules and release steps.
 
+## [Unreleased]
+
+### Fixed
+
+- If you turn memory off while setup is waiting to save your first words, setup leaves them unsaved.
+
 ## [0.2.0] - 2026-12-18
 
 ### Upgrading from 0.1.0

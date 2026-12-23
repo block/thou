@@ -756,16 +756,7 @@ class Host:
                                             "these words" if wanted else "words for %s" % path, state,
                                             ", which ends the refusal" if state in ("refused", "invalid") else ""))
 
-    def start(self, text, agent=None):
-        """Create the store's me.md with the person's own words, at their request (S1.3, SETUP.md).
-
-        Never overwrites: if me.md exists, nothing changes. The folder, if this creates it, is the
-        person's alone (S2.5). It does not create missing folders above the store.
-        """
-        if not isinstance(text, str) or normalize(text) == "":
-            raise HostError("empty_body", "me.md starts with the person's own words, and these have none. "
-                                          "There is no template.")
-        self._visible(text, "The text")
+    def _check_start(self):
         s = self.state()
         if s["memory"] == "off":
             raise HostError("memory_off", s["notices"][0] + " I wrote nothing.")
@@ -777,6 +768,18 @@ class Host:
                                         "create it (S2.4)." % self.root)
         if s["obj"] is not None and not formats.spec_supported(s["obj"]):
             raise HostError("unsupported_spec", self._spec_message(s["obj"]))
+
+    def start(self, text, agent=None):
+        """Create the store's me.md with the person's own words, at their request (S1.3, SETUP.md).
+
+        Never overwrites: if me.md exists, nothing changes. The folder, if this creates it, is the
+        person's alone (S2.5). It does not create missing folders above the store.
+        """
+        if not isinstance(text, str) or normalize(text) == "":
+            raise HostError("empty_body", "me.md starts with the person's own words, and these have none. "
+                                          "There is no template.")
+        self._visible(text, "The text")
+        self._check_start()
         try:
             os.mkdir(self.root, 0o700)  # S2.5
         except FileExistsError:
@@ -789,6 +792,7 @@ class Host:
         notices = []
         token = self._lock(agent)
         try:
+            self._check_start()  # The policy may have changed while we waited for the lock.
             self.fs.create("me.md", formats.appended(None, text))
         except FileExistsError:
             raise HostError("exists", "Another program created me.md at %s just now, so I changed nothing."
