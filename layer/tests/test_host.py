@@ -1528,6 +1528,26 @@ class Robustness(StoreTest):
         self.assertIn(b"status: accepted", self.read(rel))
         self.assertIn(b"Prefer window seats.", self.read(rel))
 
+    def test_refusal_of_a_changed_proposal_leaves_no_receipt(self):
+        from unittest import mock
+        pid = "20261112T170301Z-7f3a"
+        rel = "proposals/%s.md" % pid
+        self.write(rel, PROPOSAL)
+        changed = PROPOSAL.replace("aisle", "window")
+        replace = self.host.fs.replace
+
+        def edit_before_mark(path, change):
+            self.assertEqual(path, rel)
+            self.write(rel, changed)
+            return replace(path, change)
+
+        with mock.patch.object(self.host.fs, "replace", side_effect=edit_before_mark):
+            self.assertEqual(self.code(self.host.decide, pid, "refuse", words="Prefer aisle seats.",
+                                       target="topics/travel.md"), "proposal_changed")
+        self.assertEqual(self.read(rel), changed.encode())
+        self.assertFalse(os.path.exists(self.path("journal.md")))
+        self.assertFalse(os.path.exists(self.path(".me.lock")))
+
     def test_a_change_mid_accept_is_checked_against_what_the_person_saw(self):
         rel = "proposals/20261112T170301Z-7f3a.md"
         real = self.host.fs.replace

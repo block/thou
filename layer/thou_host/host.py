@@ -515,6 +515,9 @@ class Host:
 
             def mark(old):
                 if old != data:
+                    if status == "refused":
+                        raise HostError("proposal_changed", "%s changed before I could refuse it. I left it "
+                                                            "alone. Please review it again." % rel)
                     notices.append("%s changed while I was deciding it, so I left its status alone. %s"
                                    % (rel, "Its words as they were are in %s." % target if applied else ""))
                     return None
