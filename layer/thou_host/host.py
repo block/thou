@@ -732,16 +732,14 @@ class Host:
                                           "lines": forgotten.sentence_hashes(salt, words, named)}]}
         for p in found:
             if p.valid and p.status == "pending":
-                kept, left_out = forgotten.kept_lines(these, p.body)
-                if left_out:
-                    rel = "proposals/" + p.name
-                    if normalize(kept) == "":
-                        self.fs.remove(rel)  # S6.10, at the person's word
-                        entries.append(formats.journal_entry(rel, "deleted a pending proposal", who,
-                                                             "person direct"))
-                        continue
-                    self.fs.replace(rel, lambda old, p=p, kept=kept: Proposal(p.name, old).revised(kept))
-                    entries.append(formats.journal_entry(rel, "removed text", who, "person direct"))
+                rel = "proposals/" + p.name
+                try:
+                    change = self._prune_pending(p, these, words)
+                except (Changing, Missing):
+                    notices.append("%s changed while I was forgetting. It may still hold the words." % rel)
+                    continue
+                if change:
+                    entries.append(formats.journal_entry(rel, change, who, "person direct"))
                     continue
             body = normalize(p.body or "")
             same_file = p.valid and p.fields["target"] == path
@@ -755,6 +753,34 @@ class Host:
                                "gone%s." % (formats.shown_name(p.name),
                                             "these words" if wanted else "words for %s" % path, state,
                                             ", which ends the refusal" if state in ("refused", "invalid") else ""))
+
+    def _prune_pending(self, p, these, words):
+        """H5.2: a reason can hold the words even when the suggestion itself is unrelated."""
+        rel = "proposals/" + p.name
+        for _ in range(5):
+            if p.status != "pending":
+                raise Changing(rel)
+            kept, left_out = forgotten.kept_lines(these, p.body)
+            basis = p.fields["basis"]
+            # Some names, like Will, have no hashes. Check literal whole words too.
+            forget_basis = forgotten.matching(these, basis) or any(
+                formats.inside_a_clause(basis.encode(), line) for line in words.splitlines() if line.strip())
+            if not left_out and not forget_basis:
+                return None
+            if not normalize(kept):
+                if self.fs.read_or_none(rel) == p.data:
+                    self.fs.remove(rel)
+                    return "deleted a pending proposal"
+            else:
+                clean = p.without_basis() if forget_basis else p.data
+                if left_out:
+                    clean = Proposal(p.name, clean).revised(kept) if forget_basis else p.revised(kept)
+                old, new = self.fs.replace(rel, lambda old: clean if old == p.data else None)
+                if old == p.data:
+                    return "removed text" if new is not None else None
+            # An editor changed the proposal. Check the new words before removing anything.
+            p = Proposal(p.name, self.fs.read(rel))
+        raise Changing(rel)
 
     def start(self, text, agent=None):
         """Create the store's me.md with the person's own words, at their request (S1.3, SETUP.md).
